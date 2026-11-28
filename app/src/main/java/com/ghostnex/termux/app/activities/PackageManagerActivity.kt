@@ -7,6 +7,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -157,6 +159,8 @@ private fun PackageManagerScreen(
 
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 items(filtered, key = { it.name }) { entry ->
+                    // GhostNex v2 mockup: an Install pill right on the row (Available tab).
+                    val availableTab = tab == TAB_AVAILABLE
                     PackageRow(
                         entry = entry,
                         subtitle = if (tab == TAB_INSTALLED) {
@@ -164,6 +168,13 @@ private fun PackageManagerScreen(
                         } else {
                             if (entry.name in installedNames) "Installed · Termux repo" else "Termux repo"
                         },
+                        actionLabel = if (availableTab) {
+                            if (entry.name in installedNames) "Installed" else "Install"
+                        } else null,
+                        actionEnabled = availableTab && entry.name !in installedNames,
+                        onAction = if (availableTab) {
+                            { onRunCommand("pkg install -y ${entry.name}\n") }
+                        } else null,
                         onClick = { detail = entry },
                     )
                     HorizontalDivider()
@@ -212,16 +223,34 @@ private fun PackageManagerScreen(
 }
 
 @Composable
-private fun PackageRow(entry: PkgEntry, subtitle: String, onClick: () -> Unit) {
-    Column(
+private fun PackageRow(
+    entry: PkgEntry,
+    subtitle: String,
+    actionLabel: String?,
+    actionEnabled: Boolean,
+    onAction: (() -> Unit)?,
+    onClick: () -> Unit,
+) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(entry.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(entry.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (actionLabel != null && onAction != null) {
+            Button(onClick = onAction, enabled = actionEnabled) {
+                Text(actionLabel)
+            }
+        }
     }
 }
 

@@ -50,6 +50,9 @@ public class TermuxSessionsListViewController extends ArrayAdapter<TermuxSession
         }
 
         TextView sessionTitleView = sessionRowView.findViewById(R.id.session_title);
+        com.ghostnex.termux.app.terminal.MiniTerminalPipView preview =
+            sessionRowView.findViewById(R.id.session_preview);
+        View closeButton = sessionRowView.findViewById(R.id.session_close);
 
         TerminalSession sessionAtRow = getItem(position).getTerminalSession();
         if (sessionAtRow == null) {
@@ -89,6 +92,15 @@ public class TermuxSessionsListViewController extends ArrayAdapter<TermuxSession
         int defaultColor = shouldEnableDarkTheme ? Color.WHITE : Color.BLACK;
         int color = sessionRunning || sessionAtRow.getExitStatus() == 0 ? defaultColor : Color.RED;
         sessionTitleView.setTextColor(color);
+
+        // GhostNex v2: large card with a live preview of the session's screen.
+        if (preview != null) {
+            preview.setSession(sessionAtRow);
+            preview.setActive(sessionAtRow == mActivity.getCurrentSession());
+        }
+        if (closeButton != null) {
+            closeButton.setOnClickListener(v -> mActivity.closeSession(sessionAtRow));
+        }
         return sessionRowView;
     }
 

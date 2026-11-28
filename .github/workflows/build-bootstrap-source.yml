@@ -1,4 +1,4 @@
-name: Build NewTermux Bootstrap from Source
+name: Build GhostNex Termux Bootstrap from Source
 
 on:
   workflow_dispatch:
@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 360 # Building from source takes a long time
     
     steps:
-      - name: Checkout NewTermux
+      - name: Checkout GhostNex Termux
         uses: actions/checkout@v6
 
       - name: Clone termux-packages
@@ -28,8 +28,8 @@ jobs:
         run: |
           cd termux-packages
           
-          # Configure for NewTermux package name
-          export TERMUX_APP_PACKAGE="com.newtermux.app"
+          # Configure for GhostNex Termux package name
+          export TERMUX_APP_PACKAGE="com.ghostnex.termux"
           
           # The wiki says: Set TERMUX_APP_PACKAGE to your package name.
           # We also need to ensure the build environment uses the correct prefix.

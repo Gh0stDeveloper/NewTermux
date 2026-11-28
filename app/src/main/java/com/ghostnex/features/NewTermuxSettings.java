@@ -31,6 +31,9 @@ public class NewTermuxSettings {
     // Screen layout per orientation (String values below), set in Settings → Appearance.
     public static final String KEY_LAYOUT_PORTRAIT           = "layout_portrait";
     public static final String KEY_LAYOUT_LANDSCAPE          = "layout_landscape";
+    // Floating window (GhostNex v2 design): in-app mini-terminal and system overlay.
+    public static final String KEY_FLOATING_WINDOW_IN_APP    = "floating_window_in_app";
+    public static final String KEY_FLOATING_WINDOW_OVERLAY   = "floating_window_overlay";
     public static final String LAYOUT_STANDARD               = "standard";     // toolbar + session previews on top
     public static final String LAYOUT_STATUS_LINE            = "status_line";  // one tmux-style line at the bottom
     public static final String LAYOUT_DUAL_SCREEN            = "dual_screen";  // landscape: terminal on top, controls on the second display
@@ -111,6 +114,18 @@ public class NewTermuxSettings {
         prefs(ctx).edit().putBoolean(KEY_BATTERY_OPT_PROMPTED, v).apply();
     }
 
+    /** Whether the speed-dial "Floating window" action opens the mini-terminal inside the app.
+     *  Defaults ON: the in-app window needs no permission. */
+    public static boolean isFloatingWindowInAppEnabled(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_FLOATING_WINDOW_IN_APP, true);
+    }
+
+    /** Whether the speed-dial "Floating window" action may float over other apps (needs the
+     *  "Draw over other apps" permission, requested with a guided flow). Defaults OFF. */
+    public static boolean isFloatingWindowOverlayEnabled(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_FLOATING_WINDOW_OVERLAY, false);
+    }
+
     // Screen layout for portrait or landscape. Defaults to the standard layout.
     public static String getLayout(Context ctx, boolean landscape) {
         return prefs(ctx).getString(landscape ? KEY_LAYOUT_LANDSCAPE : KEY_LAYOUT_PORTRAIT, LAYOUT_STANDARD);
@@ -157,6 +172,8 @@ public class NewTermuxSettings {
             case KEY_EXTRA_KEYS_VISIBLE:           return isExtraKeysVisible(ctx);
             case KEY_EXTRA_KEYS_IN_DRAWER:         return isExtraKeysInDrawer(ctx);
             case KEY_KEEP_ALIVE_BACKGROUND:        return isKeepAliveInBackground(ctx);
+            case KEY_FLOATING_WINDOW_IN_APP:       return isFloatingWindowInAppEnabled(ctx);
+            case KEY_FLOATING_WINDOW_OVERLAY:      return isFloatingWindowOverlayEnabled(ctx);
             default:                               return prefs(ctx).getBoolean(key, false);
         }
     }

@@ -13,7 +13,7 @@ public class NewTermuxTheme {
     public static final int DEFAULT_COLOR = 0xFFBB86FC; // Purple
 
     public static final int[] COLORS = {
-        0xFFBB86FC, // Purple
+        0xFFBB86FC, // Violet (default)
         0xFF2196F3, // Blue
         0xFF4CAF50, // Green
         0xFFFF9800, // Orange
@@ -22,10 +22,18 @@ public class NewTermuxTheme {
         0xFFE91E63, // Pink
         0xFFFFC107, // Gold
         0xFFFFFFFF, // White
+        0xFF7986CB, // Indigo
+        0xFF4DD0E1, // Cyan
+        0xFF9CCC65, // Lime
+        0xFFFFB300, // Amber
+        0xFFA1887F, // Brown
+        0xFF9E9E9E, // Graphite
+        0xFF7E57C2, // Deep Violet
     };
 
     public static final String[] COLOR_NAMES = {
-        "Purple", "Blue", "Green", "Orange", "Red", "Teal", "Pink", "Gold", "White"
+        "Violet", "Blue", "Green", "Orange", "Red", "Teal", "Pink", "Gold", "White",
+        "Indigo", "Cyan", "Lime", "Amber", "Brown", "Graphite", "Deep Violet"
     };
 
     public static int getAccentColor(Context context) {
@@ -45,7 +53,7 @@ public class NewTermuxTheme {
         return String.format("#%06X", color & 0xFFFFFF);
     }
 
-    /** Returns true if the current accent_color doesn't match any of the 9 presets. */
+    /** Returns true if the current accent_color doesn't match any of the 16 presets. */
     public static boolean isCustomAccentActive(Context context) {
         int cur = getAccentColor(context);
         for (int c : COLORS) if (c == cur) return false;

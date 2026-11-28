@@ -61,6 +61,7 @@ import com.ghostnex.update.UpdateHighlightsDialog
 import com.ghostnex.update.UpdateHost
 import com.ghostnex.update.UpdateManager
 import com.ghostnex.termux.app.TermuxActivity
+import com.ghostnex.termux.app.terminal.FloatingWindowOverlay
 import com.termux.shared.android.PermissionUtils
 import com.ghostnex.termux.app.TermuxInstaller
 import com.ghostnex.termux.app.models.UserAction
@@ -430,6 +431,13 @@ private fun FeaturesScreen(activity: Activity, onBack: () -> Unit) {
 
             CategoryHeader("Background")
             KeepAliveSwitch(activity)
+
+            CategoryHeader("Floating Window")
+            NtSwitch(context, NewTermuxSettings.KEY_FLOATING_WINDOW_IN_APP, "Floating Window (In-App)", "Show the mini-terminal inside GhostNex Termux from the + menu")
+            NtSwitch(context, NewTermuxSettings.KEY_FLOATING_WINDOW_OVERLAY, "Floating Window Over Other Apps", "Let the mini-terminal float over other apps — needs the \"Draw over other apps\" permission")
+            NavRow("Allow Drawing Over Other Apps", "Open the system settings to allow the floating window over other apps") {
+                (activity as? TermuxActivity)?.let { FloatingWindowOverlay.requestOverlayPermission(it) }
+            }
 
             CategoryHeader("Permissions")
             NavRow("Grant Storage Permission", "Allow access to /sdcard and set up ~/storage symlinks") {

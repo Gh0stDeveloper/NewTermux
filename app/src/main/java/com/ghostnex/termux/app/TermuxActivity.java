@@ -88,6 +88,8 @@ import com.ghostnex.features.NewTermuxTheme;
 import com.ghostnex.features.RootToggleManager;
 import com.ghostnex.features.SpeechInputManager;
 import com.ghostnex.termux.app.terminal.MiniTerminalPipView;
+import com.ghostnex.termux.app.terminal.FloatingTerminalWindow;
+import com.ghostnex.termux.app.terminal.FloatingWindowOverlay;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -226,6 +228,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private ImageButton mBtnRootToggle;
     private LinearLayout mSessionPipContainer;
     private LinearLayout mStatusTabsContainer;
+    private FloatingTerminalWindow mFloatingWindow;
+    private View mSpeedDialContainer;
+    private boolean mSpeedDialOpen = false;
     private boolean mStatusLineMode = false;
     private boolean mSystemBarsHidden = false;
     // Toolbar button layout params saved while the buttons live in the status line
@@ -516,6 +521,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         // Drawer command buttons
         setupDrawerCommandButtons();
+
+        // GhostNex v2 speed-dial: tint the FAB and its mini buttons with the accent
+        android.content.res.ColorStateList accentCsl =
+            android.content.res.ColorStateList.valueOf(color);
+        View fab = findViewById(R.id.fab_speed_dial);
+        if (fab instanceof com.google.android.material.floatingactionbutton.FloatingActionButton) {
+            ((com.google.android.material.floatingactionbutton.FloatingActionButton) fab)
+                .setBackgroundTintList(accentCsl);
+        }
+        for (int id : new int[]{R.id.speed_dial_btn_settings, R.id.speed_dial_btn_packages,
+            R.id.speed_dial_btn_files, R.id.speed_dial_btn_ssh, R.id.speed_dial_btn_floating}) {
+            View miniBtn = findViewById(id);
+            if (miniBtn != null) miniBtn.setBackgroundTintList(accentCsl);
+        }
+
+        // Floating window border / title follows the accent too
+        if (mFloatingWindow != null) mFloatingWindow.applyAccentColor();
     }
 
     private void applyFeatureSettings() {
@@ -576,6 +598,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         if (mIsInvalidState) return;
 
+        if (mFloatingWindow != null) { mFloatingWindow.close(); mFloatingWindow = null; }
         DeckBridge.hideDeck();
         DeckBridge.clearActivity(this);
 
@@ -917,6 +940,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Session pip row
         mSessionPipContainer = findViewById(R.id.session_pip_container);
 
+        // GhostNex v2 speed-dial ("+" FAB on the right edge)
+        setupSpeedDial();
+
         // Status line (alternative layout, see applyLayoutMode())
         mStatusTabsContainer = findViewById(R.id.status_tabs_container);
         View btnStatusDrawer = findViewById(R.id.status_btn_drawer);
@@ -968,6 +994,85 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
     }
 
+    /**
+     * GhostNex v2 speed-dial: one "+" FAB on the right edge that expands upwards
+     * into Settings / Packages / Files / SSH / Floating window. The FAB sits
+     * above the extra-keys row, which is kept (see the v2 main-screen mockup).
+     */
+    private void setupSpeedDial() {
+        mSpeedDialContainer = findViewById(R.id.speed_dial_container);
+        View fab = findViewById(R.id.fab_speed_dial);
+        if (fab == null) return;
+        fab.setOnClickListener(v -> toggleSpeedDial());
+        wireSpeedDialRow(R.id.speed_dial_row_settings, this::openSettings);
+        wireSpeedDialRow(R.id.speed_dial_row_packages, () ->
+            ActivityUtils.startActivity(this,
+                new Intent(this, com.ghostnex.termux.app.activities.PackageManagerActivity.class)));
+        wireSpeedDialRow(R.id.speed_dial_row_files, () ->
+            ActivityUtils.startActivity(this,
+                new Intent(this, com.ghostnex.termux.app.activities.FileManagerActivity.class)));
+        wireSpeedDialRow(R.id.speed_dial_row_ssh, () ->
+            ActivityUtils.startActivity(this,
+                new Intent(this, com.ghostnex.termux.app.activities.SshManagerActivity.class)));
+        wireSpeedDialRow(R.id.speed_dial_row_floating, this::openFloatingWindow);
+    }
+
+    private void wireSpeedDialRow(int rowId, Runnable action) {
+        View row = findViewById(rowId);
+        if (row == null) return;
+        row.setOnClickListener(v -> {
+            closeSpeedDial();
+            action.run();
+        });
+    }
+
+    private void toggleSpeedDial() {
+        mSpeedDialOpen = !mSpeedDialOpen;
+        if (mSpeedDialContainer != null)
+            mSpeedDialContainer.setVisibility(mSpeedDialOpen ? View.VISIBLE : View.GONE);
+        View fab = findViewById(R.id.fab_speed_dial);
+        if (fab instanceof com.google.android.material.floatingactionbutton.FloatingActionButton) {
+            ((com.google.android.material.floatingactionbutton.FloatingActionButton) fab)
+                .setImageResource(mSpeedDialOpen ? R.drawable.ic_close : R.drawable.ic_add_session);
+        }
+    }
+
+    private void closeSpeedDial() {
+        if (!mSpeedDialOpen) return;
+        mSpeedDialOpen = false;
+        if (mSpeedDialContainer != null) mSpeedDialContainer.setVisibility(View.GONE);
+        View fab = findViewById(R.id.fab_speed_dial);
+        if (fab instanceof com.google.android.material.floatingactionbutton.FloatingActionButton) {
+            ((com.google.android.material.floatingactionbutton.FloatingActionButton) fab)
+                .setImageResource(R.drawable.ic_add_session);
+        }
+    }
+
+    /** Speed-dial "Floating window": in-app or system overlay, per Settings. */
+    public void openFloatingWindow() {
+        FloatingWindowOverlay.openFloatingWindow(this);
+    }
+
+    /** Opens the floating mini-terminal inside the app (no permission needed). */
+    public void openFloatingWindowInApp() {
+        if (mTermuxService == null) {
+            showToast("Terminal service not ready yet", false);
+            return;
+        }
+        if (mFloatingWindow == null) mFloatingWindow = new FloatingTerminalWindow(this);
+        mFloatingWindow.showInApp();
+    }
+
+    /** Opens the floating mini-terminal over other apps (needs overlay permission). */
+    public void openFloatingWindowAsOverlay() {
+        if (mTermuxService == null) {
+            showToast("Terminal service not ready yet", false);
+            return;
+        }
+        if (mFloatingWindow == null) mFloatingWindow = new FloatingTerminalWindow(this);
+        mFloatingWindow.showAsOverlay();
+    }
+
     /** Update the horizontal session pip row with live mini terminal previews. */
     public void updateSessionTabs() {
         if (mSessionPipContainer == null || mTermuxService == null) return;
@@ -977,9 +1082,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         TerminalSession currentSession = getCurrentSession();
 
         float density   = getResources().getDisplayMetrics().density;
-        int pipWidthPx  = (int) (density * 86);
-        int pipHeightPx = (int) (density * 58);
-        int marginPx    = (int) (density * 4);
+        // GhostNex v2: large session cards with a live preview (see sessions mockup).
+        int pipWidthPx  = (int) (density * 132);
+        int pipHeightPx = (int) (density * 88);
+        int marginPx    = (int) (density * 6);
         int labelGapPx  = (int) (density * 2);
 
         for (int i = 0; i < sessions.size(); i++) {
@@ -999,8 +1105,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             String displayName = (session.mSessionName != null && !session.mSessionName.isEmpty())
                     ? session.mSessionName : "#" + (i + 1);
             nameLabel.setText(displayName);
-            nameLabel.setTextSize(10f);
-            nameLabel.setTextColor(0xFFAAAAAA);
+            nameLabel.setTextSize(12f);
+            nameLabel.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            nameLabel.setTextColor(0xFFDDDDDD);
             nameLabel.setMaxLines(1);
             nameLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
             nameLabel.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -1010,12 +1117,32 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             nameLabel.setLayoutParams(nameLp);
             wrapper.addView(nameLabel);
 
-            // Live pip preview
+            // Live pip preview with a close (×) button overlaid at the top-right
+            android.widget.FrameLayout pipFrame = new android.widget.FrameLayout(this);
+            pipFrame.setLayoutParams(new LinearLayout.LayoutParams(pipWidthPx, pipHeightPx));
+            wrapper.addView(pipFrame);
+
             MiniTerminalPipView pip = new MiniTerminalPipView(this);
             pip.setSession(session);
             pip.setActive(session == currentSession);
-            pip.setLayoutParams(new LinearLayout.LayoutParams(pipWidthPx, pipHeightPx));
-            wrapper.addView(pip);
+            pip.setLayoutParams(new android.widget.FrameLayout.LayoutParams(pipWidthPx, pipHeightPx));
+            pipFrame.addView(pip);
+
+            android.widget.TextView btnClose = new android.widget.TextView(this);
+            btnClose.setText("×");
+            btnClose.setTextSize(16f);
+            btnClose.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            btnClose.setTextColor(0xFFFFFFFF);
+            btnClose.setGravity(Gravity.CENTER);
+            btnClose.setBackgroundResource(R.drawable.bg_package_button);
+            int closeSize = (int) (density * 26);
+            android.widget.FrameLayout.LayoutParams closeLp =
+                new android.widget.FrameLayout.LayoutParams(closeSize, closeSize);
+            closeLp.gravity = Gravity.TOP | Gravity.END;
+            closeLp.setMargins(0, (int) (density * 2), (int) (density * 2), 0);
+            btnClose.setLayoutParams(closeLp);
+            btnClose.setOnClickListener(v -> closeSession(session));
+            pipFrame.addView(btnClose);
 
             wrapper.setOnClickListener(v -> {
                 if (mTermuxTerminalSessionActivityClient != null) {
@@ -1293,23 +1420,31 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     public void notifyPipUpdate(TerminalSession session) {
         DeckBridge.notifyPipUpdate(session);
+        if (mFloatingWindow != null) mFloatingWindow.notifySessionUpdate(session);
         if (mSessionPipContainer == null) return;
         for (int i = 0; i < mSessionPipContainer.getChildCount(); i++) {
             android.view.View child = mSessionPipContainer.getChildAt(i);
-            if (child instanceof ViewGroup) {
-                ViewGroup wrapper = (ViewGroup) child;
-                for (int j = 0; j < wrapper.getChildCount(); j++) {
-                    android.view.View inner = wrapper.getChildAt(j);
-                    if (inner instanceof MiniTerminalPipView) {
-                        MiniTerminalPipView pip = (MiniTerminalPipView) inner;
-                        if (pip.getSession() == session) {
-                            pip.notifyUpdate();
-                            return;
-                        }
-                    }
-                }
+            if (findPipForSession(child, session)) return;
+        }
+    }
+
+    /** Depth-first search for the pip showing this session (wrapper → frame → pip). */
+    private boolean findPipForSession(android.view.View view, TerminalSession session) {
+        if (view instanceof MiniTerminalPipView) {
+            MiniTerminalPipView pip = (MiniTerminalPipView) view;
+            if (pip.getSession() == session) {
+                pip.notifyUpdate();
+                return true;
+            }
+            return false;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int j = 0; j < group.getChildCount(); j++) {
+                if (findPipForSession(group.getChildAt(j), session)) return true;
             }
         }
+        return false;
     }
 
     public void onSTTButtonClicked() {
@@ -1717,6 +1852,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @SuppressLint("RtlHardcoded")
     @Override
     public void onBackPressed() {
+        if (mSpeedDialOpen) {
+            closeSpeedDial();
+            return;
+        }
         DrawerLayout drawer = getDrawer();
         if (drawer.isDrawerOpen(Gravity.LEFT) || drawer.isDrawerOpen(Gravity.RIGHT)) {
             drawer.closeDrawers();

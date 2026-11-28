@@ -33,7 +33,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object UpdateManager {
     private const val TAG = "NT_UPDATE"
-    private const val REPO = "The412Banner/NewTermux"
+    private const val REPO = "Gh0stDeveloper/NewTermux"
     const val RELEASES_PAGE = "https://github.com/$REPO/releases"
     private const val API_LATEST = "https://api.github.com/repos/$REPO/releases/latest"
     private const val API_LIST = "https://api.github.com/repos/$REPO/releases?per_page=20"
@@ -171,19 +171,23 @@ object UpdateManager {
         null
     }
 
-    /** Release asset name for this build: package variant (or demo) + the device's preferred ABI. */
+    /** Release asset for this build: the release APK is universal-only and its
+     * name carries the release tag (ghostnex-termux_<tag>_universal.apk), so
+     * match by prefix + suffix instead of an exact name. Demo builds use the
+     * ghostnex-test-coexist_ prefix. */
     private fun pickAsset(assets: JSONArray?): JSONObject? {
         if (assets == null) return null
-        val prefix = if (BuildConfig.IS_DEMO) "newtermux-test-coexist_demo_"
-            else "termux-app_${BuildConfig.TERMUX_PACKAGE_VARIANT}-debug_"
-        val wanted = Build.SUPPORTED_ABIS.map { "$prefix$it.apk" } + "${prefix}universal.apk"
-        for (name in wanted) {
-            for (i in 0 until assets.length()) {
-                val a = assets.optJSONObject(i) ?: continue
-                if (a.optString("name") == name) return a
-            }
+        val prefix = if (BuildConfig.IS_DEMO) "ghostnex-test-coexist_"
+            else "ghostnex-termux_"
+        val candidates = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
+            .filter { it.optString("name").startsWith(prefix) && it.optString("name").endsWith(".apk") }
+        if (candidates.isEmpty()) return null
+        // Prefer the universal APK, then this device's ABIs, then any match.
+        val suffixes = listOf("_universal.apk") + Build.SUPPORTED_ABIS.map { "_$it.apk" }
+        for (suffix in suffixes) {
+            candidates.firstOrNull { it.optString("name").endsWith(suffix) }?.let { return it }
         }
-        return null
+        return candidates.first()
     }
 
     private fun parseRelease(ctx: Context, body: String): UpdateInfo? = try {
