@@ -621,6 +621,17 @@ public final class TermuxConstants {
     public static final File TERMUX_LIB_PREFIX_DIR = new File(TERMUX_LIB_PREFIX_DIR_PATH);
 
 
+    /** GhostNex bootstrap lib directory path (real directory holding the bootstrap lib/ tree).
+     * The stock bootstrap lib/ cannot live at {@code <data>/lib} (Android owns that path:
+     * it is the system symlink to the APK native lib dir), so it lives here and
+     * {@code <data>/lib} is a symlink to it. This is the REAL path (no symlink, no "//")
+     * used for LD_LIBRARY_PATH, so the shell finds its libraries even if the
+     * {@code <data>/lib} symlink does not resolve. */
+    public static final String TERMUX_BOOTSTRAP_LIB_DIR_PATH = TERMUX_FILES_DIR_PATH + "/bootstrap-lib"; // Default: "/data/data/com.ghostnex.termux/files/bootstrap-lib"
+    /** GhostNex bootstrap lib directory */
+    public static final File TERMUX_BOOTSTRAP_LIB_DIR = new File(TERMUX_BOOTSTRAP_LIB_DIR_PATH);
+
+
     /** Termux app $PREFIX/libexec directory path */
     public static final String TERMUX_LIBEXEC_PREFIX_DIR_PATH = TERMUX_PREFIX_DIR_PATH + "/libexec"; // Default: "/data/data/com.ghostnex.termux/files/usr/libexec"
     /** Termux app $PREFIX/libexec directory */

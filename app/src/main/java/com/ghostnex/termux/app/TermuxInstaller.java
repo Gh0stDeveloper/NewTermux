@@ -247,8 +247,12 @@ public final class TermuxInstaller {
         // it treats a symlink as "not a directory", and $PREFIX is a symlink now.
         if (isGhostNexBootstrapInstalled()) {
             repairBootstrapSymlinks();
-            whenDone.run();
-            return;
+            String layoutError = verifyBootstrapLayout();
+            if (layoutError == null) {
+                whenDone.run();
+                return;
+            }
+            Logger.logError(LOG_TAG, "Installed bootstrap failed layout verification (" + layoutError + "). Reinstalling from scratch.");
         } else if (FileUtils.fileExists(TERMUX_PREFIX_DIR_PATH, false)) {
             Logger.logInfo(LOG_TAG, "The termux prefix directory \"" + TERMUX_PREFIX_DIR_PATH + "\" exists but is not a complete GhostNex bootstrap install (old embedded install or interrupted install). It will be replaced.");
         }
@@ -418,6 +422,19 @@ public final class TermuxInstaller {
 
                     // Step 9: Extract bundled zsh plugins + write .zshrc
                     installZshPlugins(activity);
+
+                    // Step 10: verify the layout actually resolves before launching a
+                    // shell. A layout that passes the sentinel checks can still leave
+                    // bash unable to load (v1.0.0: libreadline.so.8 not found), so
+                    // repair once and re-verify; if it still fails, report a clear
+                    // error with retry instead of starting a broken shell.
+                    String layoutError = verifyBootstrapLayout();
+                    if (layoutError != null) {
+                        repairBootstrapSymlinks();
+                        layoutError = verifyBootstrapLayout();
+                        if (layoutError != null)
+                            throw new RuntimeException("Bootstrap installed but layout verification failed: " + layoutError);
+                    }
 
                     activity.runOnUiThread(whenDone);
 
@@ -880,10 +897,59 @@ public final class TermuxInstaller {
     private static boolean isGhostNexBootstrapInstalled() {
         if (!FileUtils.symlinkFileExists(TERMUX_PREFIX_DIR_PATH))
             return false;
-        // Sentinel files: the shell and a bootstrap lib, resolved through the $PREFIX symlink.
+        // Sentinel files: the shell and the bootstrap libs it needs, resolved through the
+        // $PREFIX symlink (which exercises both the files/usr -> ".." symlink and the
+        // <data>/lib -> files/bootstrap-lib symlink). libreadline.so.8 is checked
+        // explicitly: in v1.0.0 bash failed to find it when the <data>/lib symlink did
+        // not resolve, so a layout missing it must be reinstalled, not launched.
         if (!new File(TERMUX_PREFIX_DIR, "bin/bash").isFile())
             return false;
-        return new File(TERMUX_PREFIX_DIR, "lib/libandroid-support.so").isFile();
+        if (!new File(TERMUX_PREFIX_DIR, "lib/libandroid-support.so").isFile())
+            return false;
+        if (!new File(TERMUX_PREFIX_DIR, "lib/libreadline.so.8").isFile())
+            return false;
+        return new File(TERMUX_PREFIX_DIR, "lib/libncursesw.so.6").isFile();
+    }
+
+    /**
+     * Verifies that the shell can actually start: the shell binary and the libraries it
+     * needs must resolve through the $PREFIX path (which exercises the files/usr and
+     * <data>/lib symlinks), and the <data>/lib entry itself must point at the bootstrap
+     * libs. Returns {@code null} when the layout is good, or an error message when it
+     * is not. This catches a broken layout BEFORE a session is launched, instead of
+     * leaving the user with a "CANNOT LINK EXECUTABLE ... libreadline.so.8 not found"
+     * error from the linker.
+     */
+    private static String verifyBootstrapLayout() {
+        String[] requiredPaths = {
+            "bin/bash",
+            "lib/libandroid-support.so",
+            "lib/libreadline.so.8",
+            "lib/libncursesw.so.6",
+            "lib/libiconv.so"
+        };
+        for (String requiredPath : requiredPaths) {
+            File file = new File(TERMUX_PREFIX_DIR, requiredPath);
+            if (!file.isFile())
+                return "Bootstrap layout is incomplete: \"" + file.getAbsolutePath() + "\" is missing. " +
+                    "The bootstrap libraries could not be resolved through the install symlinks; please try installing again.";
+        }
+        File appDataLib = new File(TermuxConstants.TERMUX_INTERNAL_PRIVATE_APP_DATA_DIR, "lib");
+        if (FileUtils.symlinkFileExists(appDataLib.getAbsolutePath())) {
+            try {
+                String target = Os.readlink(appDataLib.getAbsolutePath());
+                if (!("files/" + BOOTSTRAP_LIB_DIR_NAME).equals(target))
+                    return "Bootstrap layout is incomplete: \"<data>/lib\" points at \"" + target + "\" instead of \"files/" + BOOTSTRAP_LIB_DIR_NAME + "\".";
+            } catch (Exception e) {
+                return "Bootstrap layout is incomplete: could not read \"<data>/lib\" symlink: " + e.getMessage();
+            }
+        } else if (FileUtils.directoryFileExists(appDataLib.getAbsolutePath(), false)) {
+            if (!new File(appDataLib, "libreadline.so.8").isFile())
+                return "Bootstrap layout is incomplete: \"<data>/lib\" is a real directory but does not contain libreadline.so.8.";
+        } else {
+            return "Bootstrap layout is incomplete: \"<data>/lib\" does not exist.";
+        }
+        return null;
     }
 
     /**
@@ -1098,6 +1164,8 @@ public final class TermuxInstaller {
             }
             if (!stagingLibDir.delete())
                 throw new RuntimeException("Removing empty staging lib directory \"" + stagingLibDir.getAbsolutePath() + "\" failed");
+            if (!new File(appDataLib, "libandroid-support.so").isFile())
+                throw new RuntimeException("Merged <data>/lib directory does not contain the bootstrap libs (libandroid-support.so missing)");
         } else {
             // <data>/lib is the system symlink (already unlinked by cleanup) or
             // missing: point it at our own dir.
@@ -1108,6 +1176,11 @@ public final class TermuxInstaller {
             } catch (Exception e) {
                 throw new RuntimeException("Creating <data>/lib symlink failed: " + e.getMessage(), e);
             }
+            // Verify the symlink resolves to the bootstrap libs right away (a real
+            // lib file, present before the SYMLINKS.txt links are created). If it
+            // does not resolve here, bash will fail to load later.
+            if (!new File(appDataLib, "libandroid-support.so").isFile())
+                throw new RuntimeException("Created <data>/lib symlink does not resolve to the bootstrap libs (libandroid-support.so missing under \"" + appDataLib.getAbsolutePath() + "\")");
         }
 
         // Move the remaining top-level entries (dirs + SYMLINKS.txt).
