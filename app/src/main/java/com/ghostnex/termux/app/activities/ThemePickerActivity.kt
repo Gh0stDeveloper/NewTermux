@@ -444,6 +444,7 @@ private fun AccentSwatch(color: Int, active: Boolean, isCustomSlot: Boolean, lab
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
     ) {
+        val outlineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
         Canvas(modifier = Modifier.size(56.dp)) {
             val cx = size.width / 2f
             val cy = size.height / 2f
@@ -466,7 +467,7 @@ private fun AccentSwatch(color: Int, active: Boolean, isCustomSlot: Boolean, lab
             }
             if (!active) {
                 drawCircle(
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                    outlineColor,
                     radius = radius + 1 * d,
                     center = Offset(cx, cy),
                     style = Stroke(width = 1 * d),
