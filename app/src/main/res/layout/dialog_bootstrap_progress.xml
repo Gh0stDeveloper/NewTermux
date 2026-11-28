@@ -1,9 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  GhostNex bootstrap install progress: Material You 3 dialog content.
-  The message inherits its color from the dialog theme (colorOnSurface);
-  no color is hardcoded here so it stays legible on the dark surface.
--->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -15,7 +10,8 @@
         android:id="@+id/bootstrap_progress_message"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textAppearance="?attr/textAppearanceBodyLarge" />
+        android:textColor="@color/nt_on_surface"
+        android:textSize="18sp" />
 
     <com.google.android.material.progressindicator.LinearProgressIndicator
         android:id="@+id/bootstrap_progress_indicator"

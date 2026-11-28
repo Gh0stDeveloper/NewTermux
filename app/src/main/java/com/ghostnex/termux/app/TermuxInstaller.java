@@ -543,6 +543,12 @@ public final class TermuxInstaller {
                         return;
                     }
 
+                    // Symlink targets are the stable public-directory paths. Environment
+                    // .getExternalStoragePublicDirectory() is deprecated since API 29 but
+                    // still returns the same paths; it is kept because the symlinks must
+                    // point at the real shared-storage locations. On API 30+ this only
+                    // works once MANAGE_EXTERNAL_STORAGE ("all files access") is granted,
+                    // which requestStoragePermission() ensures before calling this method.
                     Logger.logInfo(LOG_TAG, "Setting up storage symlinks at ~/storage/shared, ~/storage/downloads, ~/storage/dcim, ~/storage/pictures, ~/storage/music and ~/storage/movies for directories in \"" + Environment.getExternalStorageDirectory().getAbsolutePath() + "\".");
 
                     // Get primary storage root "/storage/emulated/0" symlink

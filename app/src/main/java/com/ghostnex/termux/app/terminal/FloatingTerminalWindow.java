@@ -10,6 +10,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -35,7 +36,10 @@ import java.util.LinkedHashSet;
  *
  * A real, usable terminal window: it runs its own shell session (named
  * "mini-term", visible in the session list like any other session) inside a
- * draggable, resizable, minimizable and closable window. Two hosts:
+ * draggable, resizable, minimizable and closable window. Minimizing swaps
+ * the window for a draggable circular bubble (same host, overlay or
+ * in-app); tapping the bubble restores the window with its saved geometry.
+ * Two hosts:
  *
  * <ul>
  *   <li>In-app: the window is added to the activity's content view. Needs no
@@ -88,6 +92,8 @@ public class FloatingTerminalWindow {
     private static final int MIN_HEIGHT_DP = 180;
     private static final int TITLE_BAR_HEIGHT_DP = 40;
     private static final int RESIZE_GRIP_DP = 28;
+    private static final int BUBBLE_SIZE_DP = 56;
+    private static final int BUBBLE_DRAG_THRESHOLD_DP = 8;
 
     /** The overlay window currently on screen, if any. Held statically so it
      * outlives the activity that opened it: TermuxActivity.onDestroy() must
@@ -124,6 +130,20 @@ public class FloatingTerminalWindow {
     private int mSavedX;
     private int mSavedY;
 
+    /** Bubble state (memory only, never persisted). While the window is
+     * minimized to a bubble, mWindowView is detached and only the bubble is
+     * on screen; the mini-term session keeps running untouched. Tap the
+     * bubble to restore the window (see {@link #restoreBubble()}).
+     * No close button on the bubble in v1: close with × after restoring.
+     * Long-press to close is a product decision, deliberately not
+     * implemented here. */
+    private boolean mBubbleShowing;
+    private ImageView mBubbleView;
+    private WindowManager.LayoutParams mBubbleParams;
+    private FrameLayout.LayoutParams mBubbleInAppParams;
+    private int mBubbleX;
+    private int mBubbleY;
+
     private WindowManager mWindowManager;
     private WindowManager.LayoutParams mOverlayParams;
     private FrameLayout.LayoutParams mInAppParams;
@@ -158,7 +178,15 @@ public class FloatingTerminalWindow {
         if (mIsOverlay) {
             mWindowManager = (WindowManager) activity.getApplicationContext()
                 .getSystemService(Context.WINDOW_SERVICE);
-            if (mShowing && mWindowView != null && mOverlayParams != null) {
+            if (mShowing && mBubbleShowing && mBubbleView != null && mBubbleParams != null) {
+                // Minimized to bubble: refresh only the bubble's WindowManager
+                // binding. Never auto-expand on rebind — the bubble stays a
+                // bubble until the user taps it.
+                try {
+                    mWindowManager.updateViewLayout(mBubbleView, mBubbleParams);
+                } catch (Exception ignored) {
+                }
+            } else if (mShowing && mWindowView != null && mOverlayParams != null) {
                 try {
                     mWindowManager.updateViewLayout(mWindowView, mOverlayParams);
                 } catch (Exception ignored) {
@@ -230,6 +258,11 @@ public class FloatingTerminalWindow {
     /** Remove the window. The mini-term session is finished, like closing a session tab. */
     public void close() {
         if (!mShowing || mWindowView == null) return;
+        // A minimized window is a bubble, not a window: take the bubble down
+        // first (same try/catch degradation as the window itself — a revoked
+        // overlay permission must not crash the close path).
+        removeBubbleView();
+        mBubbleShowing = false;
         try {
             if (mIsOverlay && mWindowManager != null) {
                 mWindowManager.removeView(mWindowView);
@@ -460,10 +493,209 @@ public class FloatingTerminalWindow {
 
     private void toggleMinimized() {
         if (mWindowView == null || mBodyContainer == null) return;
-        mMinimized = !mMinimized;
-        mBodyContainer.setVisibility(mMinimized ? View.GONE : View.VISIBLE);
-        mBtnMinimize.setText(mMinimized ? "+" : "—");
-        applySizeToHost();
+        if (!mMinimized) {
+            minimizeToBubble();
+        } else {
+            restoreBubble();
+        }
+    }
+
+    /**
+     * Minimize to a draggable circular bubble. Unlike the old behaviour —
+     * which only hid the body and left a full-height empty rectangle —
+     * the window itself is detached and the bubble takes its place, so no
+     * empty #1A1A1A rectangle stays on screen. The session is NOT finished
+     * (never call close() here: it nulls mTerminalView and clears the
+     * static overlay slot) and the geometry is saved for the restore.
+     * Double-tap guard: mBubbleShowing is set before any view work, so a
+     * second fast tap on "—" cannot attach a second bubble.
+     */
+    private void minimizeToBubble() {
+        if (mBubbleShowing) return;
+        // Save the geometry the restore needs. While maximized the saved
+        // size already holds the pre-maximize size (see toggleMaximized),
+        // so minimize also exits the maximized state instead of saving
+        // MATCH_PARENT (-1) as the restore size.
+        if (mMaximized) {
+            mMaximized = false;
+            if (mBtnMaximize != null) mBtnMaximize.setText("▢");
+        } else {
+            mSavedWidth = currentWidth();
+            mSavedHeight = currentHeight();
+        }
+        // mSavedX/mSavedY are kept in sync by setWindowPosition().
+        mMinimized = true;
+        mBubbleShowing = true;
+        if (mBtnMinimize != null) mBtnMinimize.setText("+");
+
+        int size = dp(BUBBLE_SIZE_DP);
+        int screenW = mActivity.getResources().getDisplayMetrics().widthPixels;
+        int screenH = mActivity.getResources().getDisplayMetrics().heightPixels;
+        // Start where the window was, clamped to the screen. buildWindow()
+        // always saves a position, so there is no "no position yet" case to
+        // fall back to the right edge / vertical middle for.
+        mBubbleX = Math.max(0, Math.min(mSavedX, screenW - size));
+        mBubbleY = Math.max(0, Math.min(mSavedY, screenH - size));
+
+        mBubbleView = buildBubbleView();
+        try {
+            if (mIsOverlay && mWindowManager != null) {
+                mWindowManager.removeView(mWindowView);
+                // FLAG_NOT_FOCUSABLE *is* correct here, unlike for the
+                // terminal window: the bubble must not steal focus or pop
+                // the keyboard — tap only restores the window.
+                mBubbleParams = new WindowManager.LayoutParams(
+                    size, size,
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                    android.graphics.PixelFormat.TRANSLUCENT);
+                mBubbleParams.gravity = Gravity.TOP | Gravity.START;
+                mBubbleParams.x = mBubbleX;
+                mBubbleParams.y = mBubbleY;
+                mWindowManager.addView(mBubbleView, mBubbleParams);
+            } else {
+                if (mWindowView.getParent() instanceof ViewGroup) {
+                    ((ViewGroup) mWindowView.getParent()).removeView(mWindowView);
+                }
+                mBubbleInAppParams = new FrameLayout.LayoutParams(size, size);
+                mBubbleInAppParams.gravity = Gravity.TOP | Gravity.START;
+                mBubbleInAppParams.leftMargin = mBubbleX;
+                mBubbleInAppParams.topMargin = mBubbleY;
+                ViewGroup content = mActivity.findViewById(android.R.id.content);
+                content.addView(mBubbleView, mBubbleInAppParams);
+            }
+        } catch (Exception e) {
+            // Overlay permission revoked mid-minimize (or a stale host):
+            // degrade to a closed bubble instead of crashing. The window
+            // itself stays detached; the session survives in the background
+            // and the user can reopen it from the speed-dial.
+            Logger.logError(LOG_TAG, "Failed to show bubble: " + e);
+            removeBubbleView();
+            mBubbleShowing = false;
+        }
+    }
+
+    /**
+     * Restore the window from the bubble: bubble down, window back with the
+     * saved geometry (re-clamped — a rotation may have shrunk the screen),
+     * body visible, "—" glyph, front + focus + redraw.
+     * Called from toggleMinimized() and from restoreIfMinimized(), which is
+     * what showInApp()/showAsOverlay() run first — so tapping "Floating
+     * window" in the speed-dial while the bubble is visible restores the
+     * window instead of creating a second one.
+     */
+    private void restoreBubble() {
+        if (mBubbleShowing) {
+            removeBubbleView();
+            mBubbleShowing = false;
+        }
+        mMinimized = false;
+        if (mBodyContainer != null) mBodyContainer.setVisibility(View.VISIBLE);
+        if (mBtnMinimize != null) mBtnMinimize.setText("—");
+        clampSavedPosition();
+        if (mWindowView.getParent() == null) {
+            // Normal path: the window was detached when the bubble went up
+            // (also covers the failed-minimize case, where the bubble never
+            // attached but the window was already removed — this retries the
+            // re-add instead of leaving the window invisible).
+            try {
+                if (mIsOverlay && mWindowManager != null) {
+                    mOverlayParams.width = mSavedWidth;
+                    mOverlayParams.height = mSavedHeight;
+                    mOverlayParams.x = mSavedX;
+                    mOverlayParams.y = mSavedY;
+                    mWindowManager.addView(mWindowView, mOverlayParams);
+                } else {
+                    mInAppParams.width = mSavedWidth;
+                    mInAppParams.height = mSavedHeight;
+                    mInAppParams.leftMargin = mSavedX;
+                    mInAppParams.topMargin = mSavedY;
+                    ViewGroup content = mActivity.findViewById(android.R.id.content);
+                    content.addView(mWindowView, mInAppParams);
+                }
+            } catch (Exception e) {
+                Logger.logError(LOG_TAG, "Failed to restore floating window: " + e);
+                return;
+            }
+        } else {
+            // Defensive: window still attached, just re-apply saved geometry.
+            setWindowSize(mSavedWidth, mSavedHeight);
+            setWindowPosition(mSavedX, mSavedY);
+        }
+        bringToFront();
+        focusTerminal();
+        if (mTerminalView != null) mTerminalView.onScreenUpdated();
+    }
+
+    /** Detach the bubble from whichever host holds it. Never throws. */
+    private void removeBubbleView() {
+        if (mBubbleView == null) return;
+        try {
+            if (mIsOverlay && mWindowManager != null) {
+                mWindowManager.removeView(mBubbleView);
+            } else if (mBubbleView.getParent() instanceof ViewGroup) {
+                ((ViewGroup) mBubbleView.getParent()).removeView(mBubbleView);
+            }
+        } catch (Exception e) {
+            // Permission revoked while the bubble was visible, or the host
+            // is already gone: drop our reference and move on, no crash.
+            Logger.logError(LOG_TAG, "Failed to remove bubble: " + e);
+        }
+        mBubbleView = null;
+        mBubbleParams = null;
+        mBubbleInAppParams = null;
+    }
+
+    /** Circular bubble: the app's white foreground vector on dark #1A1A1A
+     * with an accent border. @drawable/ic_foreground is the app icon's own
+     * vector (108×108 viewport, white), so no new asset and no PNG;
+     * @drawable/ic_floating_window is the fallback if that ever goes away. */
+    private ImageView buildBubbleView() {
+        ImageView bubble = new ImageView(mActivity);
+        int padding = dp(12);
+        bubble.setImageResource(R.drawable.ic_foreground);
+        bubble.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        bubble.setPadding(padding, padding, padding, padding);
+        GradientDrawable background = new GradientDrawable();
+        background.setShape(GradientDrawable.OVAL);
+        background.setColor(0xFF1A1A1A);
+        background.setStroke(dp(2), NewTermuxTheme.getAccentColor(mActivity));
+        bubble.setBackground(background);
+        bubble.setContentDescription("mini-term");
+        bubble.setOnTouchListener(new BubbleTouchListener());
+        return bubble;
+    }
+
+    private void setBubblePosition(int x, int y) {
+        mBubbleX = x;
+        mBubbleY = y;
+        if (mBubbleView == null) return;
+        if (mIsOverlay) {
+            if (mBubbleParams == null || mWindowManager == null) return;
+            mBubbleParams.x = x;
+            mBubbleParams.y = y;
+            try {
+                mWindowManager.updateViewLayout(mBubbleView, mBubbleParams);
+            } catch (Exception ignored) {
+            }
+        } else {
+            if (mBubbleInAppParams == null) return;
+            mBubbleInAppParams.leftMargin = x;
+            mBubbleInAppParams.topMargin = y;
+            mBubbleView.setLayoutParams(mBubbleInAppParams);
+        }
+    }
+
+    /** Re-clamp the saved window geometry to the current screen (rotation
+     * may have shrunk it) before the restore re-adds the window. */
+    private void clampSavedPosition() {
+        int screenW = mActivity.getResources().getDisplayMetrics().widthPixels;
+        int screenH = mActivity.getResources().getDisplayMetrics().heightPixels;
+        mSavedX = Math.max(0, Math.min(mSavedX, screenW - dp(80)));
+        mSavedY = Math.max(0, Math.min(mSavedY, screenH - dp(TITLE_BAR_HEIGHT_DP)));
+        mSavedWidth = Math.max(dp(MIN_WIDTH_DP), Math.min(mSavedWidth, screenW));
+        mSavedHeight = Math.max(dp(MIN_HEIGHT_DP), Math.min(mSavedHeight, screenH));
     }
 
     private void toggleMaximized() {
@@ -519,17 +751,6 @@ public class FloatingTerminalWindow {
         mSavedY = y;
     }
 
-    private void applySizeToHost() {
-        if (mIsOverlay) {
-            try {
-                mWindowManager.updateViewLayout(mWindowView, mOverlayParams);
-            } catch (Exception ignored) {
-            }
-        } else {
-            mWindowView.setLayoutParams(mInAppParams);
-        }
-    }
-
     private int dp(int value) {
         return Math.round(value * mActivity.getResources().getDisplayMetrics().density);
     }
@@ -566,6 +787,60 @@ public class FloatingTerminalWindow {
                     return true;
                 }
                 case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    dragging = false;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+    }
+
+    /**
+     * Bubble drag / tap, modelled on {@link DragTouchListener}: ACTION_DOWN
+     * saves position and time; ACTION_MOVE only counts as a drag past a
+     * dp(8) threshold; ACTION_UP without a drag is a tap and restores the
+     * window; with a drag the final position is already saved by
+     * setBubblePosition() on every move. No close gesture: v1 has no close
+     * button on the bubble and long-press to close is a product decision
+     * that was deliberately not implemented.
+     */
+    private class BubbleTouchListener implements View.OnTouchListener {
+        private float downRawX, downRawY;
+        private int downX, downY;
+        private long downTime;
+        private boolean dragging;
+
+        @Override
+        public boolean onTouch(View v, MotionEvent event) {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downRawX = event.getRawX();
+                    downRawY = event.getRawY();
+                    downX = mBubbleX;
+                    downY = mBubbleY;
+                    downTime = event.getEventTime();
+                    dragging = false;
+                    return true;
+                case MotionEvent.ACTION_MOVE: {
+                    int dx = (int) (event.getRawX() - downRawX);
+                    int dy = (int) (event.getRawY() - downRawY);
+                    if (!dragging && Math.abs(dx) + Math.abs(dy) < dp(BUBBLE_DRAG_THRESHOLD_DP)) return true;
+                    dragging = true;
+                    int screenW = mActivity.getResources().getDisplayMetrics().widthPixels;
+                    int screenH = mActivity.getResources().getDisplayMetrics().heightPixels;
+                    int size = dp(BUBBLE_SIZE_DP);
+                    int newX = Math.max(0, Math.min(downX + dx, screenW - size));
+                    int newY = Math.max(0, Math.min(downY + dy, screenH - size));
+                    setBubblePosition(newX, newY);
+                    return true;
+                }
+                case MotionEvent.ACTION_UP:
+                    if (!dragging) {
+                        restoreBubble();
+                    }
+                    dragging = false;
+                    return true;
                 case MotionEvent.ACTION_CANCEL:
                     dragging = false;
                     return true;

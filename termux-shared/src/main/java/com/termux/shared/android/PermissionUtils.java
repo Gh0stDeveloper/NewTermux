@@ -247,13 +247,11 @@ public class PermissionUtils {
      *     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
      *     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
      *     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
-     *
-     *    <application
-     *        android:requestLegacyExternalStorage="true"
-     *        ....
-     *    </application>
      * </manifest>
      *}
+     * Note: android:requestLegacyExternalStorage is ignored with targetSdkVersion 30+
+     * and is no longer declared; on API 30+ the MANAGE_EXTERNAL_STORAGE ("all files
+     * access") flow above is used instead.
      * @param context The context for operations.
      * @param requestCode The request code to use while asking for permission.
      * @param showErrorMessage If an error message toast should be shown if permission is not granted.

@@ -251,7 +251,7 @@
 
     <!-- Floating window overlay permission -->
     <string name="floating_window_permission_title">Floating window over other apps</string>
-    <string name="floating_window_permission_message">To keep the mini-terminal visible while you use other apps, allow GhostNex Termux to \"Draw over other apps\".\n\nOn the next screen, turn the permission on and come back — the floating window will open from the + menu.\n\nWithout it, the floating window only works inside GhostNex Termux.</string>
+    <string name="floating_window_permission_message">To keep the mini-terminal visible while you use other apps, allow GhostNex Termux to \"Draw over other apps\".\n\nOn the next screen, turn the permission on and come back — the floating window will open automatically.\n\nWithout it, the floating window only works inside GhostNex Termux.</string>
     <string name="floating_window_permission_open_settings">Open settings</string>
     <string name="floating_window_permission_use_in_app">Use in-app window</string>
     <string name="floating_window_permission_cancel">Cancel</string>
@@ -422,5 +422,16 @@
     <string name="settings_key_logging_summary">Log key events (verbose)</string>
     <string name="settings_plugin_errors_title">Plugin error notifications</string>
     <string name="settings_crash_reports_title">Crash report notifications</string>
+    <!-- Item 8 (ronda 2): drawer "Claude"/"Gemini" CLI install offer.
+         %1$s = CLI display name ("Claude Code" / "Gemini CLI"),
+         %2$s = API key env var ("ANTHROPIC_API_KEY" / "GEMINI_API_KEY"). -->
+    <string name="ai_cli_not_installed_title">%1$s is not installed</string>
+    <string name="ai_cli_not_installed_message">To run %1$s, Node.js (if missing) and the CLI will be downloaded from its official source (about 50-100 MB). Internet is required.\n\nAfter installation, the CLI will ask you to sign in or provide your API token. The app does not store any token.</string>
+    <string name="ai_cli_install">Install</string>
+    <string name="ai_cli_terminal_only">Just open terminal</string>
+    <string name="ai_cli_cancel">Cancel</string>
+    <string name="ai_cli_install_done">%1$s installed successfully.</string>
+    <string name="ai_cli_install_auth_hint">Next it will ask you to sign in, or set %2$s first: export %2$s=YOUR_KEY in ~/.zshrc.</string>
+    <string name="ai_cli_install_failed">Installation failed. Check the error above and try again.</string>
 
 </resources>

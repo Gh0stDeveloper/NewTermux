@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="24dp"
+    android:viewportWidth="32"
+    android:viewportHeight="24">
+    <!-- Spanish flag: red-yellow-red horizontal bands (yellow double width). -->
+    <path
+        android:fillColor="#AA151B"
+        android:pathData="M0,0h32v6h-32z" />
+    <path
+        android:fillColor="#F1BF00"
+        android:pathData="M0,6h32v12h-32z" />
+    <path
+        android:fillColor="#AA151B"
+        android:pathData="M0,18h32v6h-32z" />
+</vector>

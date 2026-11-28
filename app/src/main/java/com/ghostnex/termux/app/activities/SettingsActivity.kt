@@ -13,7 +13,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -34,6 +37,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Extension
@@ -76,6 +80,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.os.LocaleListCompat
 import androidx.compose.ui.unit.dp
@@ -130,24 +135,53 @@ import java.util.Locale
  * grouping and the visuals changed.
  */
 class SettingsActivity : AppCompatActivity() {
+    // Bumped whenever the overlay settings screen returns (code 2001), so
+    // the overlay switch re-reads the pref (item 4): the result handler
+    // reverts the pref to OFF when the permission was denied.
+    private var overlayResultTick by mutableStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             NewTermuxComposeTheme(this) {
-                SettingsRoot(activity = this)
+                SettingsRoot(activity = this, overlayResultTick = overlayResultTick)
             }
+        }
+    }
+
+    /**
+     * Overlay settings screen (2001, item 4): re-checks the permission —
+     * opens the overlay if granted (from TermuxActivity), reverts the pref
+     * to OFF + toasts if denied — then refreshes the switch below.
+     * Storage permission (1000): completes the request started from the
+     * "Grant Storage Permission" row (symlinks + outcome toast).
+     */
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == PermissionUtils.REQUEST_GRANT_DISPLAY_OVER_OTHER_APPS_PERMISSION) {
+            FloatingWindowOverlay.onOverlayPermissionResult(this)
+            overlayResultTick++
+        } else if (requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) {
+            TermuxActivity.requestStoragePermissionFrom(this, true)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) {
+            TermuxActivity.requestStoragePermissionFrom(this, true)
         }
     }
 }
 
 private enum class Route {
-    ROOT, BACKUP, FEATURES, TEXT_EXPANSION, UPDATES,
+    ROOT, BACKUP, FEATURES, TEXT_EXPANSION, UPDATES, LANGUAGE,
     TERMUX, TERMINAL_IO, TERMINAL_VIEW, DEBUGGING,
     PLUGIN_API, PLUGIN_FLOAT, PLUGIN_TASKER, PLUGIN_WIDGET,
 }
 
 @Composable
-private fun SettingsRoot(activity: Activity) {
+private fun SettingsRoot(activity: Activity, overlayResultTick: Int) {
     val stack = remember { mutableStateListOf(Route.ROOT) }
     fun push(r: Route) = stack.add(r)
     fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) else activity.finish() }
@@ -157,9 +191,10 @@ private fun SettingsRoot(activity: Activity) {
     when (stack.last()) {
         Route.ROOT -> RootScreen(activity, onBack = { pop() }, onNav = { push(it) })
         Route.BACKUP -> BackupScreen(onBack = { pop() })
-        Route.FEATURES -> FeaturesScreen(activity, onBack = { pop() })
+        Route.FEATURES -> FeaturesScreen(activity, overlayResultTick, onBack = { pop() })
         Route.TEXT_EXPANSION -> TextExpansionScreen(onBack = { pop() })
         Route.UPDATES -> UpdatesScreen(activity, onBack = { pop() })
+        Route.LANGUAGE -> LanguageScreen(activity, onBack = { pop() })
         Route.TERMUX -> TermuxScreen(onBack = { pop() }, onNav = { push(it) })
         Route.TERMINAL_IO -> TerminalIOScreen(onBack = { pop() })
         Route.TERMINAL_VIEW -> TerminalViewScreen(onBack = { pop() })
@@ -311,6 +346,47 @@ private fun NtSwitch(context: Context, key: String, title: String, summary: Stri
 }
 
 /**
+ * "Floating Window Over Other Apps" toggle (item 4). Unlike the generic
+ * NtSwitch, turning it ON has a side effect: it redirects DIRECTLY to the
+ * system "Draw over other apps" screen (no intermediate dialog) via
+ * [FloatingWindowOverlay.openOverlaySettingsOrFallback], which opens it
+ * for result (2001). The [overlayResultTick] re-reads the pref when that
+ * result comes back, so a denial (pref reverted to OFF by the result
+ * handler) unchecks the switch. Turning it OFF only saves the pref.
+ * The plain NtSwitch used to be here: it only saved the boolean, so the
+ * overlay never actually opened.
+ */
+@Composable
+private fun OverlaySwitch(activity: Activity, overlayResultTick: Int) {
+    val context = LocalContext.current
+    var checked by remember(overlayResultTick) {
+        mutableStateOf(NewTermuxSettings.isFloatingWindowOverlayEnabled(context))
+    }
+    SwitchRow(
+        title = stringResource(R.string.settings_floating_window_overlay_title),
+        summary = stringResource(R.string.settings_floating_window_overlay_summary),
+        checked = checked,
+    ) { enabled ->
+        if (!enabled) {
+            checked = false
+            NewTermuxSettings.set(context, NewTermuxSettings.KEY_FLOATING_WINDOW_OVERLAY, false)
+        } else if (FloatingWindowOverlay.canDrawOverlays(context)) {
+            checked = true
+            NewTermuxSettings.set(context, NewTermuxSettings.KEY_FLOATING_WINDOW_OVERLAY, true)
+        } else {
+            // Save ON first: the 2001 result handler reverts it to OFF if
+            // the permission was denied, and the tick refreshes this switch.
+            NewTermuxSettings.set(context, NewTermuxSettings.KEY_FLOATING_WINDOW_OVERLAY, true)
+            val launched = FloatingWindowOverlay.openOverlaySettingsOrFallback(activity)
+            checked = if (launched) true else NewTermuxSettings.isFloatingWindowOverlayEnabled(context)
+            // Not launched means the device has no overlay settings screen
+            // (or the launch failed): the fallback already reverted the
+            // pref to OFF and offered the in-app window.
+        }
+    }
+}
+
+/**
  * "Keep alive in background" toggle. Backed by NewTermuxSettings, and when enabled it also asks
  * the user to allowlist the app from battery optimization (if not already exempt) since the wake
  * lock alone can still lose to Doze.
@@ -359,13 +435,19 @@ private fun LogLevelRow(context: Context, current: Int, onSelect: (Int) -> Unit)
 }
 
 /**
- * App language selector (Settings → Language). Persists the choice in
+ * App language screen (Settings → Language). One row per option, in the same
+ * order the old inline dropdown showed them: system default, English,
+ * Spanish. English shows the US flag, Spanish the Spanish flag, and "System
+ * default" a globe icon (no flag). Selecting an option persists it in
  * NewTermuxSettings and applies it with AppCompatDelegate, which also stores
  * it so the locale survives restarts; the activity is recreated so the new
  * language takes effect immediately. "" follows the system language.
+ *
+ * NOTE: recreate() returns to the root settings list, not to this screen.
  */
 @Composable
-private fun LanguageRow(context: Context, activity: Activity) {
+private fun LanguageScreen(activity: Activity, onBack: () -> Unit) {
+    val context = LocalContext.current
     val options = listOf(
         NewTermuxSettings.APP_LANGUAGE_SYSTEM,
         NewTermuxSettings.APP_LANGUAGE_ENGLISH,
@@ -376,24 +458,92 @@ private fun LanguageRow(context: Context, activity: Activity) {
         stringResource(R.string.language_english),
         stringResource(R.string.language_spanish),
     )
-    var expanded by remember { mutableStateOf(false) }
-    var current by remember { mutableStateOf(NewTermuxSettings.getAppLanguage(context)) }
-    val idx = options.indexOf(current).coerceAtLeast(0)
-    Box {
-        NavRow(title = stringResource(R.string.language_title), summary = labels.getOrNull(idx), icon = Icons.Filled.Language) { expanded = true }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.outlinedMenuCard()) {
-            options.forEachIndexed { i, value ->
-                if (i > 0) MenuItemDivider()
-                DropdownMenuItem(text = { Text(labels[i]) }, onClick = {
-                    expanded = false
-                    current = value
-                    NewTermuxSettings.setAppLanguage(context, value)
-                    AppCompatDelegate.setApplicationLocales(
-                        if (value.isEmpty()) LocaleListCompat.getEmptyLocaleList()
-                        else LocaleListCompat.create(Locale(value))
+    val current = NewTermuxSettings.getAppLanguage(context)
+
+    SettingsScaffold(stringResource(R.string.language_title), onBack) { mod ->
+        Column(modifier = mod) {
+            SettingsGroup {
+                options.forEachIndexed { i, value ->
+                    if (i > 0) SettingsDivider()
+                    LanguageOptionRow(
+                        label = labels[i],
+                        flagRes = when (value) {
+                            NewTermuxSettings.APP_LANGUAGE_ENGLISH -> R.drawable.ic_flag_us
+                            NewTermuxSettings.APP_LANGUAGE_SPANISH -> R.drawable.ic_flag_es
+                            else -> null
+                        },
+                        selected = current == value,
+                        onClick = {
+                            NewTermuxSettings.setAppLanguage(context, value)
+                            AppCompatDelegate.setApplicationLocales(
+                                if (value.isEmpty()) LocaleListCompat.getEmptyLocaleList()
+                                else LocaleListCompat.create(Locale(value))
+                            )
+                            activity.recreate()
+                        },
                     )
-                    activity.recreate()
-                })
+                }
+            }
+        }
+    }
+}
+
+/** Label of the currently selected app language, for the root row summary. */
+@Composable
+private fun currentLanguageLabel(context: Context): String {
+    return when (NewTermuxSettings.getAppLanguage(context)) {
+        NewTermuxSettings.APP_LANGUAGE_ENGLISH -> stringResource(R.string.language_english)
+        NewTermuxSettings.APP_LANGUAGE_SPANISH -> stringResource(R.string.language_spanish)
+        else -> stringResource(R.string.language_system_default)
+    }
+}
+
+/**
+ * One language row: flag (32×24dp, 6dp rounded corners) or a globe icon for
+ * "System default", the label, and — when selected — a selection mark in the
+ * AccentSwatch spirit: an accent-coloured ring with an accent check inside,
+ * so the selection stays visible on any surface.
+ */
+@Composable
+private fun LanguageOptionRow(label: String, flagRes: Int?, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (flagRes != null) {
+            Image(
+                painter = painterResource(flagRes),
+                contentDescription = null,
+                modifier = Modifier.size(32.dp, 24.dp).clip(RoundedCornerShape(6.dp)),
+            )
+        } else {
+            Icon(
+                Icons.Filled.Language,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        Spacer(Modifier.size(12.dp))
+        Text(
+            label,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        if (selected) {
+            Box(
+                modifier = Modifier.size(28.dp)
+                    .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }
@@ -434,7 +584,7 @@ private fun RootScreen(activity: Activity, onBack: () -> Unit, onNav: (Route) ->
                 SettingsDivider()
                 NavRow(stringResource(R.string.settings_appearance_title), stringResource(R.string.settings_appearance_summary), icon = Icons.Filled.Palette) { launch(ThemePickerActivity::class.java) }
                 SettingsDivider()
-                LanguageRow(context, activity)
+                NavRow(stringResource(R.string.language_title), currentLanguageLabel(context), icon = Icons.Filled.Language) { onNav(Route.LANGUAGE) }
                 SettingsDivider()
                 NavRow(stringResource(R.string.settings_package_manager_title), stringResource(R.string.settings_package_manager_summary), icon = Icons.Filled.Apps) { launch(PackageManagerActivity::class.java) }
                 SettingsDivider()
@@ -594,7 +744,7 @@ private fun UpdatesScreen(activity: Activity, onBack: () -> Unit) {
 // ---------------------------------------------------------------- Features
 
 @Composable
-private fun FeaturesScreen(activity: Activity, onBack: () -> Unit) {
+private fun FeaturesScreen(activity: Activity, overlayResultTick: Int, onBack: () -> Unit) {
     val context = LocalContext.current
     var showScriptEditor by remember { mutableStateOf(false) }
     var showRestartWarning by remember { mutableStateOf(false) }
@@ -675,17 +825,29 @@ private fun FeaturesScreen(activity: Activity, onBack: () -> Unit) {
             SettingsGroup {
                 NtSwitch(context, NewTermuxSettings.KEY_FLOATING_WINDOW_IN_APP, stringResource(R.string.settings_floating_window_in_app_title), stringResource(R.string.settings_floating_window_in_app_summary))
                 SettingsDivider()
-                NtSwitch(context, NewTermuxSettings.KEY_FLOATING_WINDOW_OVERLAY, stringResource(R.string.settings_floating_window_overlay_title), stringResource(R.string.settings_floating_window_overlay_summary))
+                OverlaySwitch(activity, overlayResultTick)
                 SettingsDivider()
                 NavRow(stringResource(R.string.settings_allow_overlay_title), stringResource(R.string.settings_allow_overlay_summary)) {
-                    (activity as? TermuxActivity)?.let { FloatingWindowOverlay.requestOverlayPermission(it) }
+                    // Works from this SettingsActivity (item 4): the old
+                    // `(activity as? TermuxActivity)` cast was always null
+                    // here, so the row did nothing. Save ON first so a
+                    // grant enables the overlay; the 2001 result handler
+                    // reverts it to OFF if the permission was denied.
+                    NewTermuxSettings.set(context, NewTermuxSettings.KEY_FLOATING_WINDOW_OVERLAY, true)
+                    FloatingWindowOverlay.openOverlaySettingsOrFallback(activity)
                 }
             }
 
             CategoryHeader(stringResource(R.string.settings_permissions_category))
             SettingsGroup {
                 NavRow(stringResource(R.string.settings_storage_permission_title), stringResource(R.string.settings_storage_permission_summary)) {
-                    (activity as? TermuxActivity)?.requestStoragePermission(false)
+                    // Works from this SettingsActivity (item 4): the old
+                    // `(activity as? TermuxActivity)` cast was always null
+                    // here, so the row did nothing. The request is made
+                    // from this activity and its 1000 result is handled in
+                    // SettingsActivity.onActivityResult /
+                    // onRequestPermissionsResult (symlinks + toast).
+                    TermuxActivity.requestStoragePermissionFrom(activity, false)
                 }
             }
         }
