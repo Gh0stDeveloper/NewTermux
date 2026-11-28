@@ -69,26 +69,28 @@ jobs:
 
       # Temporary keystore, generated fresh on every run and destroyed with
       # the runner. Placeholder identity only (CN=GhostNex Termux, ...);
-      # it contains no real personal data. Passwords are random per run.
+      # it contains no real personal data. One random password is used for
+      # both the store and the key: JDK 17 keytool defaults to PKCS12, and
+      # PKCS12 ignores a different -keypass value (the key entry is
+      # protected with the store password), so a separate key password
+      # makes signing fail with "Given final block not properly padded".
       - name: Generate temporary release keystore
         run: |
           STORE_PASS="$(openssl rand -hex 16)"
-          KEY_PASS="$(openssl rand -hex 16)"
           echo "::add-mask::$STORE_PASS"
-          echo "::add-mask::$KEY_PASS"
           KEYSTORE_PATH="$RUNNER_TEMP/ghostnex-release.jks"
           keytool -genkeypair -v \
             -keystore "$KEYSTORE_PATH" \
             -storepass "$STORE_PASS" \
             -alias ghostnex \
-            -keypass "$KEY_PASS" \
+            -keypass "$STORE_PASS" \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=GhostNex Termux, O=GhostNex, OU=GhostNex, L=Unknown, ST=Unknown, C=MX"
           {
             echo "GHOSTNEX_KEYSTORE_PATH=$KEYSTORE_PATH"
             echo "GHOSTNEX_KEYSTORE_PASSWORD=$STORE_PASS"
             echo "GHOSTNEX_KEY_ALIAS=ghostnex"
-            echo "GHOSTNEX_KEY_PASSWORD=$KEY_PASS"
+            echo "GHOSTNEX_KEY_PASSWORD=$STORE_PASS"
           } >> "$GITHUB_ENV"
 
       - name: Build release APK
