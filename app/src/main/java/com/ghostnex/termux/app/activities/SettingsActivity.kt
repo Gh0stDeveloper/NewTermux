@@ -13,10 +13,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,9 +26,27 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShortText
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -39,9 +59,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -51,6 +73,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.os.LocaleListCompat
@@ -98,6 +122,12 @@ import java.util.Locale
  * the root list, the GhostNex Termux sections (Backup/Features/Text Expansion), and
  * the upstream Termux + plugin preference sub-screens, binding directly to the
  * existing SharedPreferences / data-store APIs.
+ *
+ * v2 polish: rows are grouped into rounded MIUIX-style cards on a dark surface,
+ * navigation rows carry a tinted accent icon + chevron, and dialogs use the
+ * 28dp rounded shape with the surface-container color (the Compose equivalent
+ * of GhostNexDialogTheme). No option was added, removed or renamed; only the
+ * grouping and the visuals changed.
  */
 class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -149,52 +179,124 @@ private fun SettingsScaffold(title: String, onBack: () -> Unit, content: @Compos
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title) },
+                title = { Text(title, style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.settings_back))
                     }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                ),
             )
         },
     ) { padding ->
-        content(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()))
+        content(Modifier.fillMaxSize().padding(padding).padding(bottom = 16.dp).verticalScroll(rememberScrollState()))
     }
+}
+
+/**
+ * One MIUIX-style settings group: a rounded (20dp) card in surfaceContainer
+ * holding several rows separated by thin inset dividers. Groups are spaced
+ * 12dp apart on the root screen; sub-screens use one group per category
+ * under its [CategoryHeader].
+ */
+@Composable
+private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer),
+    ) { content() }
+}
+
+/** Thin separator between rows inside a [SettingsGroup]. */
+@Composable
+private fun SettingsDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+    )
 }
 
 @Composable
 private fun CategoryHeader(text: String) {
     Text(
         text,
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 16.dp, top = 20.dp, bottom = 6.dp),
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
     )
 }
 
+/** Tinted 40dp rounded icon tile used by navigation rows (accent on primaryContainer). */
 @Composable
-private fun NavRow(title: String, summary: String? = null, enabled: Boolean = true, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxWidth().let { if (enabled) it.clickable(onClick = onClick) else it }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+private fun RowIcon(icon: ImageVector) {
+    Box(
+        modifier = Modifier.size(40.dp)
+            .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
-        summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
     }
 }
 
 @Composable
-private fun SwitchRow(title: String, summary: String?, checked: Boolean, enabled: Boolean = true, onCheckedChange: (Boolean) -> Unit) {
+private fun NavRow(title: String, summary: String? = null, enabled: Boolean = true, icon: ImageVector? = null, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().let { if (enabled) it.clickable(onClick = onClick) else it }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        icon?.let {
+            RowIcon(it)
+            Spacer(Modifier.size(12.dp))
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+            )
+            summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        if (enabled) {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, summary: String?, checked: Boolean, enabled: Boolean = true, icon: ImageVector? = null, onCheckedChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        icon?.let {
+            RowIcon(it)
+            Spacer(Modifier.size(12.dp))
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+        )
     }
 }
 
@@ -278,7 +380,7 @@ private fun LanguageRow(context: Context, activity: Activity) {
     var current by remember { mutableStateOf(NewTermuxSettings.getAppLanguage(context)) }
     val idx = options.indexOf(current).coerceAtLeast(0)
     Box {
-        NavRow(title = stringResource(R.string.language_title), summary = labels.getOrNull(idx)) { expanded = true }
+        NavRow(title = stringResource(R.string.language_title), summary = labels.getOrNull(idx), icon = Icons.Filled.Language) { expanded = true }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.outlinedMenuCard()) {
             options.forEachIndexed { i, value ->
                 if (i > 0) MenuItemDivider()
@@ -297,6 +399,18 @@ private fun LanguageRow(context: Context, activity: Activity) {
     }
 }
 
+// NOTE on dialogs: the AlertDialogs below are Jetpack Compose dialogs drawn
+// from the Compose color scheme, NOT View dialogs, so they never resolve
+// attributes against the M2 activity theme (Theme.NewTermux) and cannot hit
+// the ghostnex-6 crash ("Failed to resolve attribute at index 4", M3-only
+// ?attr/colorSurfaceContainerHigh). They are styled to match the existing
+// GhostNexDialogTheme instead: surface-container fill, 28dp corners.
+// [dialogShape] and [dialogContainerColor] keep every Settings dialog identical.
+private val dialogShape = RoundedCornerShape(28.dp)
+
+@Composable
+private fun dialogContainerColor() = MaterialTheme.colorScheme.surfaceContainerHigh
+
 // ---------------------------------------------------------------- root
 
 @Composable
@@ -314,27 +428,61 @@ private fun RootScreen(activity: Activity, onBack: () -> Unit, onNav: (Route) ->
 
     SettingsScaffold(stringResource(R.string.settings_title), onBack) { mod ->
         Column(modifier = mod) {
-            NavRow(stringResource(R.string.settings_updates_title), stringResource(R.string.settings_updates_summary, UpdateManager.installedVersionName())) { onNav(Route.UPDATES) }
-            NavRow(stringResource(R.string.settings_appearance_title), stringResource(R.string.settings_appearance_summary)) { launch(ThemePickerActivity::class.java) }
-            LanguageRow(context, activity)
-            NavRow(stringResource(R.string.settings_package_manager_title), stringResource(R.string.settings_package_manager_summary)) { launch(PackageManagerActivity::class.java) }
-            NavRow(stringResource(R.string.settings_ssh_manager_title), stringResource(R.string.settings_ssh_manager_summary)) { launch(SshManagerActivity::class.java) }
-            NavRow(stringResource(R.string.settings_file_manager_title), stringResource(R.string.settings_file_manager_summary)) { launch(FileManagerActivity::class.java) }
-            HorizontalDivider()
-            NavRow(stringResource(R.string.settings_backup_title), stringResource(R.string.settings_backup_summary)) { onNav(Route.BACKUP) }
-            NavRow(stringResource(R.string.settings_features_title), stringResource(R.string.settings_features_summary)) { onNav(Route.FEATURES) }
-            NavRow(stringResource(R.string.settings_text_expansion_title), stringResource(R.string.settings_text_expansion_summary)) { onNav(Route.TEXT_EXPANSION) }
-            HorizontalDivider()
-            NavRow(stringResource(R.string.settings_termux_title), stringResource(R.string.settings_termux_summary)) { onNav(Route.TERMUX) }
-            if (apiInstalled) NavRow("Termux:API", stringResource(R.string.settings_plugin_api_summary)) { onNav(Route.PLUGIN_API) }
-            if (floatInstalled) NavRow("Termux:Float", stringResource(R.string.settings_plugin_float_summary)) { onNav(Route.PLUGIN_FLOAT) }
-            if (taskerInstalled) NavRow("Termux:Tasker", stringResource(R.string.settings_plugin_tasker_summary)) { onNav(Route.PLUGIN_TASKER) }
-            if (widgetInstalled) NavRow("Termux:Widget", stringResource(R.string.settings_plugin_widget_summary)) { onNav(Route.PLUGIN_WIDGET) }
-            HorizontalDivider()
-            NavRow(stringResource(R.string.settings_about_title), stringResource(R.string.settings_about_summary)) {
-                scope.launch { openAbout(context) }
+            // General: updates, appearance, language and the GhostNex managers.
+            SettingsGroup {
+                NavRow(stringResource(R.string.settings_updates_title), stringResource(R.string.settings_updates_summary, UpdateManager.installedVersionName()), icon = Icons.Filled.Download) { onNav(Route.UPDATES) }
+                SettingsDivider()
+                NavRow(stringResource(R.string.settings_appearance_title), stringResource(R.string.settings_appearance_summary), icon = Icons.Filled.Palette) { launch(ThemePickerActivity::class.java) }
+                SettingsDivider()
+                LanguageRow(context, activity)
+                SettingsDivider()
+                NavRow(stringResource(R.string.settings_package_manager_title), stringResource(R.string.settings_package_manager_summary), icon = Icons.Filled.Apps) { launch(PackageManagerActivity::class.java) }
+                SettingsDivider()
+                NavRow(stringResource(R.string.settings_ssh_manager_title), stringResource(R.string.settings_ssh_manager_summary), icon = Icons.Filled.Code) { launch(SshManagerActivity::class.java) }
+                SettingsDivider()
+                NavRow(stringResource(R.string.settings_file_manager_title), stringResource(R.string.settings_file_manager_summary), icon = Icons.Filled.Folder) { launch(FileManagerActivity::class.java) }
             }
-            if (donateVisible) NavRow(stringResource(R.string.settings_donate_title), stringResource(R.string.settings_donate_summary)) { ShareUtils.openUrl(context, TermuxConstants.TERMUX_DONATE_URL) }
+            Spacer(Modifier.size(12.dp))
+            // GhostNex data & behaviour.
+            SettingsGroup {
+                NavRow(stringResource(R.string.settings_backup_title), stringResource(R.string.settings_backup_summary), icon = Icons.Filled.Backup) { onNav(Route.BACKUP) }
+                SettingsDivider()
+                NavRow(stringResource(R.string.settings_features_title), stringResource(R.string.settings_features_summary), icon = Icons.Filled.Tune) { onNav(Route.FEATURES) }
+                SettingsDivider()
+                NavRow(stringResource(R.string.settings_text_expansion_title), stringResource(R.string.settings_text_expansion_summary), icon = Icons.Filled.ShortText) { onNav(Route.TEXT_EXPANSION) }
+            }
+            Spacer(Modifier.size(12.dp))
+            // Upstream Termux + plugins.
+            SettingsGroup {
+                NavRow(stringResource(R.string.settings_termux_title), stringResource(R.string.settings_termux_summary), icon = Icons.Filled.Settings) { onNav(Route.TERMUX) }
+                if (apiInstalled) {
+                    SettingsDivider()
+                    NavRow("Termux:API", stringResource(R.string.settings_plugin_api_summary), icon = Icons.Filled.Extension) { onNav(Route.PLUGIN_API) }
+                }
+                if (floatInstalled) {
+                    SettingsDivider()
+                    NavRow("Termux:Float", stringResource(R.string.settings_plugin_float_summary), icon = Icons.Filled.Extension) { onNav(Route.PLUGIN_FLOAT) }
+                }
+                if (taskerInstalled) {
+                    SettingsDivider()
+                    NavRow("Termux:Tasker", stringResource(R.string.settings_plugin_tasker_summary), icon = Icons.Filled.Extension) { onNav(Route.PLUGIN_TASKER) }
+                }
+                if (widgetInstalled) {
+                    SettingsDivider()
+                    NavRow("Termux:Widget", stringResource(R.string.settings_plugin_widget_summary), icon = Icons.Filled.Extension) { onNav(Route.PLUGIN_WIDGET) }
+                }
+            }
+            Spacer(Modifier.size(12.dp))
+            // About & donate.
+            SettingsGroup {
+                NavRow(stringResource(R.string.settings_about_title), stringResource(R.string.settings_about_summary), icon = Icons.Filled.Info) {
+                    scope.launch { openAbout(context) }
+                }
+                if (donateVisible) {
+                    SettingsDivider()
+                    NavRow(stringResource(R.string.settings_donate_title), stringResource(R.string.settings_donate_summary), icon = Icons.Filled.Favorite) { ShareUtils.openUrl(context, TermuxConstants.TERMUX_DONATE_URL) }
+                }
+            }
         }
     }
 }
@@ -370,38 +518,55 @@ private fun UpdatesScreen(activity: Activity, onBack: () -> Unit) {
 
     SettingsScaffold(stringResource(R.string.settings_updates_title), onBack) { mod ->
         Column(modifier = mod) {
-            NavRow(stringResource(R.string.settings_installed_version), UpdateManager.installedVersionName(), enabled = false) {}
-            NavRow(stringResource(R.string.settings_check_now), status ?: stringResource(R.string.settings_check_now_summary), enabled = !checking) { checkNow() }
-            if (checking) {
-                Row(modifier = Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(10.dp))
-                    Text(stringResource(R.string.settings_checking), style = MaterialTheme.typography.bodyMedium)
+            SettingsGroup {
+                NavRow(stringResource(R.string.settings_installed_version), UpdateManager.installedVersionName(), enabled = false) {}
+                SettingsDivider()
+                NavRow(stringResource(R.string.settings_check_now), status ?: stringResource(R.string.settings_check_now_summary), enabled = !checking) { checkNow() }
+                if (checking) {
+                    SettingsDivider()
+                    Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.size(10.dp))
+                        Text(stringResource(R.string.settings_checking), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                found?.let { info ->
+                    SettingsDivider()
+                    NavRow(stringResource(R.string.settings_view_update, info.versionName), stringResource(R.string.settings_view_update_summary)) { showDialog = true }
                 }
             }
-            found?.let { info -> NavRow(stringResource(R.string.settings_view_update, info.versionName), stringResource(R.string.settings_view_update_summary)) { showDialog = true } }
-            HorizontalDivider()
-            SwitchRow(stringResource(R.string.settings_notify_updates), stringResource(R.string.settings_notify_updates_summary), notify) {
-                notify = it
-                UpdateManager.setNotifyEnabled(context, it)
-            }
-            SwitchRow(stringResource(R.string.settings_include_prereleases), stringResource(R.string.settings_include_prereleases_summary), pre) {
-                pre = it
-                UpdateManager.setIncludePrereleases(context, it)
+            Spacer(Modifier.size(12.dp))
+            SettingsGroup {
+                SwitchRow(stringResource(R.string.settings_notify_updates), stringResource(R.string.settings_notify_updates_summary), notify) {
+                    notify = it
+                    UpdateManager.setNotifyEnabled(context, it)
+                }
+                SettingsDivider()
+                SwitchRow(stringResource(R.string.settings_include_prereleases), stringResource(R.string.settings_include_prereleases_summary), pre) {
+                    pre = it
+                    UpdateManager.setIncludePrereleases(context, it)
+                }
             }
             if (skipped.isNotEmpty()) {
-                NavRow(stringResource(R.string.settings_skipped_version, skipped), stringResource(R.string.settings_skipped_version_summary)) {
-                    UpdateManager.clearSkippedVersion(context)
-                    skipped = ""
+                Spacer(Modifier.size(12.dp))
+                SettingsGroup {
+                    NavRow(stringResource(R.string.settings_skipped_version, skipped), stringResource(R.string.settings_skipped_version_summary)) {
+                        UpdateManager.clearSkippedVersion(context)
+                        skipped = ""
+                    }
                 }
             }
-            NavRow(stringResource(R.string.settings_release_page), stringResource(R.string.settings_release_page_summary)) { UpdateManager.openReleasePage(activity) }
+            Spacer(Modifier.size(12.dp))
+            SettingsGroup {
+                NavRow(stringResource(R.string.settings_release_page), stringResource(R.string.settings_release_page_summary)) { UpdateManager.openReleasePage(activity) }
+            }
             if (UpdateManager.isTestBuild()) {
-                HorizontalDivider()
                 CategoryHeader(stringResource(R.string.settings_test_build))
-                SwitchRow(stringResource(R.string.settings_pretend_old), stringResource(R.string.settings_pretend_old_summary), pretend) {
-                    pretend = it
-                    UpdateManager.setPretendOld(context, it)
+                SettingsGroup {
+                    SwitchRow(stringResource(R.string.settings_pretend_old), stringResource(R.string.settings_pretend_old_summary), pretend) {
+                        pretend = it
+                        UpdateManager.setPretendOld(context, it)
+                    }
                 }
             }
         }
@@ -439,58 +604,90 @@ private fun FeaturesScreen(activity: Activity, onBack: () -> Unit) {
     SettingsScaffold(stringResource(R.string.settings_features_title), onBack) { mod ->
         Column(modifier = mod) {
             CategoryHeader(stringResource(R.string.settings_keyboard_category))
-            NtSwitch(context, NewTermuxSettings.KEY_KEYBOARD_SUGGESTIONS, stringResource(R.string.settings_keyboard_suggestions_title), stringResource(R.string.settings_keyboard_suggestions_summary))
-            NtSwitch(context, NewTermuxSettings.KEY_AUTOCORRECT, stringResource(R.string.settings_autocorrect_title), stringResource(R.string.settings_autocorrect_summary))
-            NtSwitch(context, NewTermuxSettings.KEY_URL_DETECTION_ENABLED, stringResource(R.string.settings_url_detection_title), stringResource(R.string.settings_url_detection_summary))
-            NtSwitch(context, NewTermuxSettings.KEY_EXTRA_KEYS_VISIBLE, stringResource(R.string.settings_extra_keys_title), stringResource(R.string.settings_extra_keys_summary))
-            NtSwitch(context, NewTermuxSettings.KEY_EXTRA_KEYS_IN_DRAWER, stringResource(R.string.settings_extra_keys_drawer_title), stringResource(R.string.settings_extra_keys_drawer_summary))
+            SettingsGroup {
+                NtSwitch(context, NewTermuxSettings.KEY_KEYBOARD_SUGGESTIONS, stringResource(R.string.settings_keyboard_suggestions_title), stringResource(R.string.settings_keyboard_suggestions_summary))
+                SettingsDivider()
+                NtSwitch(context, NewTermuxSettings.KEY_AUTOCORRECT, stringResource(R.string.settings_autocorrect_title), stringResource(R.string.settings_autocorrect_summary))
+                SettingsDivider()
+                NtSwitch(context, NewTermuxSettings.KEY_URL_DETECTION_ENABLED, stringResource(R.string.settings_url_detection_title), stringResource(R.string.settings_url_detection_summary))
+                SettingsDivider()
+                NtSwitch(context, NewTermuxSettings.KEY_EXTRA_KEYS_VISIBLE, stringResource(R.string.settings_extra_keys_title), stringResource(R.string.settings_extra_keys_summary))
+                SettingsDivider()
+                NtSwitch(context, NewTermuxSettings.KEY_EXTRA_KEYS_IN_DRAWER, stringResource(R.string.settings_extra_keys_drawer_title), stringResource(R.string.settings_extra_keys_drawer_summary))
+            }
 
             CategoryHeader(stringResource(R.string.settings_toolbar_buttons_category))
-            NtSwitch(context, NewTermuxSettings.KEY_SHOW_AC_BUTTON, stringResource(R.string.settings_ac_button_title), stringResource(R.string.settings_ac_button_summary))
-            NtSwitch(context, NewTermuxSettings.KEY_SHOW_ROOT_BUTTON, stringResource(R.string.settings_root_button_title), null)
-            NtSwitch(context, NewTermuxSettings.KEY_SHOW_STT_BUTTON, stringResource(R.string.settings_stt_button_title), null)
-            NtSwitch(context, NewTermuxSettings.KEY_SHOW_PACKAGES_BUTTON, stringResource(R.string.settings_packages_button_title), null)
-            NtSwitch(context, NewTermuxSettings.KEY_SHOW_CLEAR_BUTTON, stringResource(R.string.settings_clear_button_title), null)
+            SettingsGroup {
+                NtSwitch(context, NewTermuxSettings.KEY_SHOW_AC_BUTTON, stringResource(R.string.settings_ac_button_title), stringResource(R.string.settings_ac_button_summary))
+                SettingsDivider()
+                NtSwitch(context, NewTermuxSettings.KEY_SHOW_ROOT_BUTTON, stringResource(R.string.settings_root_button_title), null)
+                SettingsDivider()
+                NtSwitch(context, NewTermuxSettings.KEY_SHOW_STT_BUTTON, stringResource(R.string.settings_stt_button_title), null)
+                SettingsDivider()
+                NtSwitch(context, NewTermuxSettings.KEY_SHOW_PACKAGES_BUTTON, stringResource(R.string.settings_packages_button_title), null)
+                SettingsDivider()
+                NtSwitch(context, NewTermuxSettings.KEY_SHOW_CLEAR_BUTTON, stringResource(R.string.settings_clear_button_title), null)
+            }
 
             CategoryHeader(stringResource(R.string.settings_session_tabs_category))
-            NtSwitch(context, NewTermuxSettings.KEY_SESSION_TABS, stringResource(R.string.settings_session_tabs_title), stringResource(R.string.settings_session_tabs_summary))
-            NtSwitch(context, NewTermuxSettings.KEY_SESSION_RENAME_ENABLED, stringResource(R.string.settings_session_rename_title), stringResource(R.string.settings_session_rename_summary))
+            SettingsGroup {
+                NtSwitch(context, NewTermuxSettings.KEY_SESSION_TABS, stringResource(R.string.settings_session_tabs_title), stringResource(R.string.settings_session_tabs_summary))
+                SettingsDivider()
+                NtSwitch(context, NewTermuxSettings.KEY_SESSION_RENAME_ENABLED, stringResource(R.string.settings_session_rename_title), stringResource(R.string.settings_session_rename_summary))
+            }
 
             CategoryHeader(stringResource(R.string.settings_startup_category))
-            NtSwitch(context, NewTermuxSettings.KEY_STARTUP_SCRIPT_ENABLED, stringResource(R.string.settings_startup_script_title), stringResource(R.string.settings_startup_script_summary))
-            NavRow(stringResource(R.string.settings_edit_startup_script_title), stringResource(R.string.settings_edit_startup_script_summary)) { showScriptEditor = true }
+            SettingsGroup {
+                NtSwitch(context, NewTermuxSettings.KEY_STARTUP_SCRIPT_ENABLED, stringResource(R.string.settings_startup_script_title), stringResource(R.string.settings_startup_script_summary))
+                SettingsDivider()
+                NavRow(stringResource(R.string.settings_edit_startup_script_title), stringResource(R.string.settings_edit_startup_script_summary)) { showScriptEditor = true }
+            }
 
             CategoryHeader(stringResource(R.string.settings_shell_category))
-            if (zshInstalled) {
-                NavRow("Zsh", stringResource(R.string.settings_zsh_installed), enabled = false) {}
-            } else {
-                NavRow(stringResource(R.string.settings_install_zsh_title), stringResource(R.string.settings_install_zsh_summary)) {
-                    NewTermuxSettings.setPendingCommand(context, "pkg install zsh\n")
-                    activity.finish()
+            SettingsGroup {
+                if (zshInstalled) {
+                    NavRow("Zsh", stringResource(R.string.settings_zsh_installed), enabled = false) {}
+                } else {
+                    NavRow(stringResource(R.string.settings_install_zsh_title), stringResource(R.string.settings_install_zsh_summary)) {
+                        NewTermuxSettings.setPendingCommand(context, "pkg install zsh\n")
+                        activity.finish()
+                    }
                 }
+                SettingsDivider()
+                ZshPluginsSwitch(context, zshInstalled, onChanged = { showRestartWarning = true })
             }
-            ZshPluginsSwitch(context, zshInstalled, onChanged = { showRestartWarning = true })
 
             CategoryHeader(stringResource(R.string.settings_drawer_category))
-            NtSwitch(context, NewTermuxSettings.KEY_SHOW_DRAWER_EXPORT_SCRIPT, stringResource(R.string.settings_drawer_export_title), stringResource(R.string.settings_drawer_export_summary))
-            NtSwitch(context, NewTermuxSettings.KEY_SHOW_DRAWER_PKG_UPDATE, stringResource(R.string.settings_drawer_pkg_update_title), stringResource(R.string.settings_drawer_pkg_update_summary))
-            NtSwitch(context, NewTermuxSettings.KEY_SHOW_DRAWER_CMD_BUTTONS, stringResource(R.string.settings_drawer_cmd_buttons_title), stringResource(R.string.settings_drawer_cmd_buttons_summary))
+            SettingsGroup {
+                NtSwitch(context, NewTermuxSettings.KEY_SHOW_DRAWER_EXPORT_SCRIPT, stringResource(R.string.settings_drawer_export_title), stringResource(R.string.settings_drawer_export_summary))
+                SettingsDivider()
+                NtSwitch(context, NewTermuxSettings.KEY_SHOW_DRAWER_PKG_UPDATE, stringResource(R.string.settings_drawer_pkg_update_title), stringResource(R.string.settings_drawer_pkg_update_summary))
+                SettingsDivider()
+                NtSwitch(context, NewTermuxSettings.KEY_SHOW_DRAWER_CMD_BUTTONS, stringResource(R.string.settings_drawer_cmd_buttons_title), stringResource(R.string.settings_drawer_cmd_buttons_summary))
+            }
 
             CategoryHeader(stringResource(R.string.settings_background_category))
-            KeepAliveSwitch(activity)
+            SettingsGroup {
+                KeepAliveSwitch(activity)
+            }
 
             CategoryHeader(stringResource(R.string.settings_floating_window_category))
-            NtSwitch(context, NewTermuxSettings.KEY_FLOATING_WINDOW_IN_APP, stringResource(R.string.settings_floating_window_in_app_title), stringResource(R.string.settings_floating_window_in_app_summary))
-            NtSwitch(context, NewTermuxSettings.KEY_FLOATING_WINDOW_OVERLAY, stringResource(R.string.settings_floating_window_overlay_title), stringResource(R.string.settings_floating_window_overlay_summary))
-            NavRow(stringResource(R.string.settings_allow_overlay_title), stringResource(R.string.settings_allow_overlay_summary)) {
-                (activity as? TermuxActivity)?.let { FloatingWindowOverlay.requestOverlayPermission(it) }
+            SettingsGroup {
+                NtSwitch(context, NewTermuxSettings.KEY_FLOATING_WINDOW_IN_APP, stringResource(R.string.settings_floating_window_in_app_title), stringResource(R.string.settings_floating_window_in_app_summary))
+                SettingsDivider()
+                NtSwitch(context, NewTermuxSettings.KEY_FLOATING_WINDOW_OVERLAY, stringResource(R.string.settings_floating_window_overlay_title), stringResource(R.string.settings_floating_window_overlay_summary))
+                SettingsDivider()
+                NavRow(stringResource(R.string.settings_allow_overlay_title), stringResource(R.string.settings_allow_overlay_summary)) {
+                    (activity as? TermuxActivity)?.let { FloatingWindowOverlay.requestOverlayPermission(it) }
+                }
             }
 
             CategoryHeader(stringResource(R.string.settings_permissions_category))
-            NavRow(stringResource(R.string.settings_storage_permission_title), stringResource(R.string.settings_storage_permission_summary)) {
-                (activity as? TermuxActivity)?.requestStoragePermission(false)
+            SettingsGroup {
+                NavRow(stringResource(R.string.settings_storage_permission_title), stringResource(R.string.settings_storage_permission_summary)) {
+                    (activity as? TermuxActivity)?.requestStoragePermission(false)
+                }
             }
-            Spacer(Modifier.size(16.dp))
         }
     }
 
@@ -500,6 +697,8 @@ private fun FeaturesScreen(activity: Activity, onBack: () -> Unit) {
     if (showRestartWarning) {
         AlertDialog(
             onDismissRequest = { showRestartWarning = false },
+            shape = dialogShape,
+            containerColor = dialogContainerColor(),
             title = { Text(stringResource(R.string.settings_restart_required)) },
             text = { Text(stringResource(R.string.settings_restart_required_message)) },
             confirmButton = { TextButton(onClick = { showRestartWarning = false }) { Text(stringResource(R.string.settings_ok)) } },
@@ -529,11 +728,14 @@ private fun StartupScriptEditorDialog(context: Context, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf(if (scriptFile.exists()) runCatching { scriptFile.readText() }.getOrDefault("") else "") }
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = dialogShape,
+        containerColor = dialogContainerColor(),
         title = { Text(stringResource(R.string.settings_edit_startup_script_title)) },
         text = {
             OutlinedTextField(
                 value = text, onValueChange = { text = it },
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                shape = RoundedCornerShape(16.dp),
             )
         },
         confirmButton = {
@@ -566,27 +768,33 @@ private fun TextExpansionScreen(onBack: () -> Unit) {
 
     SettingsScaffold(stringResource(R.string.settings_text_expansion_title), onBack) { mod ->
         Column(modifier = mod) {
-            SwitchRow(stringResource(R.string.settings_enable_text_expansion), stringResource(R.string.settings_text_expansion_summary), enabled) {
-                enabled = it
-                NewTermuxSettings.set(context, NewTermuxSettings.KEY_TEXT_EXPANSION_ENABLED, it)
+            SettingsGroup {
+                SwitchRow(stringResource(R.string.settings_enable_text_expansion), stringResource(R.string.settings_text_expansion_summary), enabled) {
+                    enabled = it
+                    NewTermuxSettings.set(context, NewTermuxSettings.KEY_TEXT_EXPANSION_ENABLED, it)
+                }
             }
-            HorizontalDivider()
-            NavRow(stringResource(R.string.settings_add_new), stringResource(R.string.settings_add_new_summary)) { editIndex = null; showEditor = true }
-            if (items.isEmpty()) {
-                Text(
-                    stringResource(R.string.settings_no_expansions),
-                    modifier = Modifier.padding(16.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                items.forEachIndexed { i, exp ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { editIndex = i; showEditor = true }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("${exp.trigger}  →  ${exp.expansion}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = { items.removeAt(i); persist() }) { Text(stringResource(R.string.settings_delete)) }
+            Spacer(Modifier.size(12.dp))
+            SettingsGroup {
+                NavRow(stringResource(R.string.settings_add_new), stringResource(R.string.settings_add_new_summary)) { editIndex = null; showEditor = true }
+                if (items.isEmpty()) {
+                    SettingsDivider()
+                    Text(
+                        stringResource(R.string.settings_no_expansions),
+                        modifier = Modifier.padding(16.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    items.forEachIndexed { i, exp ->
+                        SettingsDivider()
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { editIndex = i; showEditor = true }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("${exp.trigger}  →  ${exp.expansion}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            TextButton(onClick = { items.removeAt(i); persist() }) { Text(stringResource(R.string.settings_delete)) }
+                        }
                     }
                 }
             }
@@ -629,11 +837,13 @@ private fun ExpansionEditorDialog(
     var expansion by remember { mutableStateOf(initExpansion) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = dialogShape,
+        containerColor = dialogContainerColor(),
         title = { Text(stringResource(if (initTrigger.isNotEmpty() || initExpansion.isNotEmpty()) R.string.settings_edit_expansion else R.string.settings_add_expansion)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(trigger, { trigger = it }, label = { Text(stringResource(R.string.settings_trigger_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(expansion, { expansion = it }, label = { Text(stringResource(R.string.settings_expansion_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(trigger, { trigger = it }, label = { Text(stringResource(R.string.settings_trigger_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp))
+                OutlinedTextField(expansion, { expansion = it }, label = { Text(stringResource(R.string.settings_expansion_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp))
             }
         },
         confirmButton = {
@@ -681,16 +891,23 @@ private fun BackupScreen(onBack: () -> Unit) {
 
     SettingsScaffold(stringResource(R.string.settings_backup_title), onBack) { mod ->
         Column(modifier = mod) {
-            NavRow(stringResource(R.string.settings_basic_backup_title), stringResource(R.string.settings_basic_backup_summary)) { basicSaver.launch("termux-home-backup.tar.gz") }
-            NavRow(stringResource(R.string.settings_full_backup_title), stringResource(R.string.settings_full_backup_summary)) { fullSaver.launch("termux-full-backup.tar.gz") }
-            HorizontalDivider()
-            NavRow(stringResource(R.string.settings_restore_title), stringResource(R.string.settings_restore_summary)) { restorePicker.launch(arrayOf("*/*")) }
+            SettingsGroup {
+                NavRow(stringResource(R.string.settings_basic_backup_title), stringResource(R.string.settings_basic_backup_summary), icon = Icons.Filled.Backup) { basicSaver.launch("termux-home-backup.tar.gz") }
+                SettingsDivider()
+                NavRow(stringResource(R.string.settings_full_backup_title), stringResource(R.string.settings_full_backup_summary), icon = Icons.Filled.Backup) { fullSaver.launch("termux-full-backup.tar.gz") }
+            }
+            Spacer(Modifier.size(12.dp))
+            SettingsGroup {
+                NavRow(stringResource(R.string.settings_restore_title), stringResource(R.string.settings_restore_summary), icon = Icons.Filled.Download) { restorePicker.launch(arrayOf("*/*")) }
+            }
         }
     }
 
     busy?.let { msg ->
         AlertDialog(
             onDismissRequest = {},
+            shape = dialogShape,
+            containerColor = dialogContainerColor(),
             confirmButton = {},
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -706,6 +923,8 @@ private fun BackupScreen(onBack: () -> Unit) {
     if (restoreUri != null && restoreFull == null) {
         AlertDialog(
             onDismissRequest = { restoreUri = null },
+            shape = dialogShape,
+            containerColor = dialogContainerColor(),
             title = { Text(stringResource(R.string.settings_restore_type_title)) },
             text = { Text(stringResource(R.string.settings_restore_type_message)) },
             confirmButton = { TextButton(onClick = { restoreFull = true }) { Text(stringResource(R.string.settings_restore_full)) } },
@@ -718,6 +937,8 @@ private fun BackupScreen(onBack: () -> Unit) {
         val full = restoreFull!!
         AlertDialog(
             onDismissRequest = { restoreUri = null; restoreFull = null },
+            shape = dialogShape,
+            containerColor = dialogContainerColor(),
             title = { Text(stringResource(R.string.settings_restore_confirm_title)) },
             text = { Text(if (full) stringResource(R.string.settings_restore_confirm_full) else stringResource(R.string.settings_restore_confirm_basic)) },
             confirmButton = {
@@ -742,9 +963,13 @@ private fun BackupScreen(onBack: () -> Unit) {
 private fun TermuxScreen(onBack: () -> Unit, onNav: (Route) -> Unit) {
     SettingsScaffold(stringResource(R.string.settings_termux_title), onBack) { mod ->
         Column(modifier = mod) {
-            NavRow(stringResource(R.string.settings_debugging_title), stringResource(R.string.settings_debugging_summary)) { onNav(Route.DEBUGGING) }
-            NavRow(stringResource(R.string.settings_terminal_io_title), stringResource(R.string.settings_terminal_io_summary)) { onNav(Route.TERMINAL_IO) }
-            NavRow(stringResource(R.string.settings_terminal_view_title), stringResource(R.string.settings_terminal_view_summary)) { onNav(Route.TERMINAL_VIEW) }
+            SettingsGroup {
+                NavRow(stringResource(R.string.settings_debugging_title), stringResource(R.string.settings_debugging_summary), icon = Icons.Filled.BugReport) { onNav(Route.DEBUGGING) }
+                SettingsDivider()
+                NavRow(stringResource(R.string.settings_terminal_io_title), stringResource(R.string.settings_terminal_io_summary), icon = Icons.Filled.Keyboard) { onNav(Route.TERMINAL_IO) }
+                SettingsDivider()
+                NavRow(stringResource(R.string.settings_terminal_view_title), stringResource(R.string.settings_terminal_view_summary), icon = Icons.Filled.Visibility) { onNav(Route.TERMINAL_VIEW) }
+            }
         }
     }
 }
@@ -757,10 +982,13 @@ private fun TerminalIOScreen(onBack: () -> Unit) {
         Column(modifier = mod) {
             if (prefs == null) { Text(stringResource(R.string.settings_unavailable), modifier = Modifier.padding(16.dp)); return@Column }
             CategoryHeader(stringResource(R.string.settings_keyboard_category))
-            var soft by remember { mutableStateOf(prefs.isSoftKeyboardEnabled) }
-            SwitchRow(stringResource(R.string.settings_soft_keyboard_title), stringResource(R.string.settings_soft_keyboard_summary), soft) { soft = it; prefs.setSoftKeyboardEnabled(it) }
-            var softNoHw by remember { mutableStateOf(prefs.isSoftKeyboardEnabledOnlyIfNoHardware) }
-            SwitchRow(stringResource(R.string.settings_soft_keyboard_no_hw_title), stringResource(R.string.settings_soft_keyboard_no_hw_summary), softNoHw) { softNoHw = it; prefs.setSoftKeyboardEnabledOnlyIfNoHardware(it) }
+            SettingsGroup {
+                var soft by remember { mutableStateOf(prefs.isSoftKeyboardEnabled) }
+                SwitchRow(stringResource(R.string.settings_soft_keyboard_title), stringResource(R.string.settings_soft_keyboard_summary), soft, icon = Icons.Filled.Keyboard) { soft = it; prefs.setSoftKeyboardEnabled(it) }
+                SettingsDivider()
+                var softNoHw by remember { mutableStateOf(prefs.isSoftKeyboardEnabledOnlyIfNoHardware) }
+                SwitchRow(stringResource(R.string.settings_soft_keyboard_no_hw_title), stringResource(R.string.settings_soft_keyboard_no_hw_summary), softNoHw) { softNoHw = it; prefs.setSoftKeyboardEnabledOnlyIfNoHardware(it) }
+            }
         }
     }
 }
@@ -773,8 +1001,10 @@ private fun TerminalViewScreen(onBack: () -> Unit) {
         Column(modifier = mod) {
             if (prefs == null) { Text(stringResource(R.string.settings_unavailable), modifier = Modifier.padding(16.dp)); return@Column }
             CategoryHeader(stringResource(R.string.settings_view_category))
-            var margin by remember { mutableStateOf(prefs.isTerminalMarginAdjustmentEnabled) }
-            SwitchRow(stringResource(R.string.settings_terminal_margin_title), stringResource(R.string.settings_terminal_margin_summary), margin) { margin = it; prefs.setTerminalMarginAdjustment(it) }
+            SettingsGroup {
+                var margin by remember { mutableStateOf(prefs.isTerminalMarginAdjustmentEnabled) }
+                SwitchRow(stringResource(R.string.settings_terminal_margin_title), stringResource(R.string.settings_terminal_margin_summary), margin) { margin = it; prefs.setTerminalMarginAdjustment(it) }
+            }
         }
     }
 }
@@ -787,13 +1017,18 @@ private fun DebuggingScreen(onBack: () -> Unit) {
         Column(modifier = mod) {
             if (prefs == null) { Text(stringResource(R.string.settings_unavailable), modifier = Modifier.padding(16.dp)); return@Column }
             CategoryHeader(stringResource(R.string.settings_logging_category))
-            LogLevelRow(context, prefs.logLevel) { prefs.setLogLevel(context, it) }
-            var keyLog by remember { mutableStateOf(prefs.isTerminalViewKeyLoggingEnabled) }
-            SwitchRow(stringResource(R.string.settings_key_logging_title), stringResource(R.string.settings_key_logging_summary), keyLog) { keyLog = it; prefs.setTerminalViewKeyLoggingEnabled(it) }
-            var pluginErr by remember { mutableStateOf(prefs.arePluginErrorNotificationsEnabled(false)) }
-            SwitchRow(stringResource(R.string.settings_plugin_errors_title), null, pluginErr) { pluginErr = it; prefs.setPluginErrorNotificationsEnabled(it) }
-            var crash by remember { mutableStateOf(prefs.areCrashReportNotificationsEnabled(false)) }
-            SwitchRow(stringResource(R.string.settings_crash_reports_title), null, crash) { crash = it; prefs.setCrashReportNotificationsEnabled(it) }
+            SettingsGroup {
+                LogLevelRow(context, prefs.logLevel) { prefs.setLogLevel(context, it) }
+                SettingsDivider()
+                var keyLog by remember { mutableStateOf(prefs.isTerminalViewKeyLoggingEnabled) }
+                SwitchRow(stringResource(R.string.settings_key_logging_title), stringResource(R.string.settings_key_logging_summary), keyLog) { keyLog = it; prefs.setTerminalViewKeyLoggingEnabled(it) }
+                SettingsDivider()
+                var pluginErr by remember { mutableStateOf(prefs.arePluginErrorNotificationsEnabled(false)) }
+                SwitchRow(stringResource(R.string.settings_plugin_errors_title), null, pluginErr) { pluginErr = it; prefs.setPluginErrorNotificationsEnabled(it) }
+                SettingsDivider()
+                var crash by remember { mutableStateOf(prefs.areCrashReportNotificationsEnabled(false)) }
+                SwitchRow(stringResource(R.string.settings_crash_reports_title), null, crash) { crash = it; prefs.setCrashReportNotificationsEnabled(it) }
+            }
         }
     }
 }
@@ -808,26 +1043,29 @@ private fun PluginScreen(title: String, plugin: Plugin, onBack: () -> Unit) {
     SettingsScaffold(title, onBack) { mod ->
         Column(modifier = mod) {
             CategoryHeader(stringResource(R.string.settings_logging_category))
-            when (plugin) {
-                Plugin.API -> {
-                    val p = remember { TermuxAPIAppSharedPreferences.build(context, true) }
-                    if (p != null) LogLevelRow(context, p.getLogLevel(true)) { p.setLogLevel(context, it, true) }
-                }
-                Plugin.FLOAT -> {
-                    val p = remember { TermuxFloatAppSharedPreferences.build(context, true) }
-                    if (p != null) {
-                        LogLevelRow(context, p.getLogLevel(true)) { p.setLogLevel(context, it, true) }
-                        var keyLog by remember { mutableStateOf(p.isTerminalViewKeyLoggingEnabled(true)) }
-                        SwitchRow(stringResource(R.string.settings_key_logging_title), null, keyLog) { keyLog = it; p.setTerminalViewKeyLoggingEnabled(it, true) }
+            SettingsGroup {
+                when (plugin) {
+                    Plugin.API -> {
+                        val p = remember { TermuxAPIAppSharedPreferences.build(context, true) }
+                        if (p != null) LogLevelRow(context, p.getLogLevel(true)) { p.setLogLevel(context, it, true) }
                     }
-                }
-                Plugin.TASKER -> {
-                    val p = remember { TermuxTaskerAppSharedPreferences.build(context, true) }
-                    if (p != null) LogLevelRow(context, p.getLogLevel(true)) { p.setLogLevel(context, it, true) }
-                }
-                Plugin.WIDGET -> {
-                    val p = remember { TermuxWidgetAppSharedPreferences.build(context, true) }
-                    if (p != null) LogLevelRow(context, p.getLogLevel(true)) { p.setLogLevel(context, it, true) }
+                    Plugin.FLOAT -> {
+                        val p = remember { TermuxFloatAppSharedPreferences.build(context, true) }
+                        if (p != null) {
+                            LogLevelRow(context, p.getLogLevel(true)) { p.setLogLevel(context, it, true) }
+                            SettingsDivider()
+                            var keyLog by remember { mutableStateOf(p.isTerminalViewKeyLoggingEnabled(true)) }
+                            SwitchRow(stringResource(R.string.settings_key_logging_title), null, keyLog) { keyLog = it; p.setTerminalViewKeyLoggingEnabled(it, true) }
+                        }
+                    }
+                    Plugin.TASKER -> {
+                        val p = remember { TermuxTaskerAppSharedPreferences.build(context, true) }
+                        if (p != null) LogLevelRow(context, p.getLogLevel(true)) { p.setLogLevel(context, it, true) }
+                    }
+                    Plugin.WIDGET -> {
+                        val p = remember { TermuxWidgetAppSharedPreferences.build(context, true) }
+                        if (p != null) LogLevelRow(context, p.getLogLevel(true)) { p.setLogLevel(context, it, true) }
+                    }
                 }
             }
         }

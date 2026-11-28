@@ -13,6 +13,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 
 import com.ghostnex.termux.R;
+import com.termux.shared.interact.GhostNexDialogs;
 
 /**
  * Builder-style reusable color picker dialog.
@@ -53,7 +54,9 @@ public class ColorPickerDialog {
         String[] items = {"Color Wheel (HSV)", "RGB Sliders"};
         int defaultItem = STYLE_HSV.equals(lastStyle) ? 0 : 1;
 
-        AlertDialog chooser = new AlertDialog.Builder(mContext)
+        // Dialogs follow the user's accent (GhostNexDialogs); the style
+        // chooser itself is built with the current accent.
+        AlertDialog chooser = GhostNexDialogs.appCompatBuilder(mContext)
             .setTitle("Choose Picker Style")
             .setSingleChoiceItems(items, defaultItem, null)
             .setPositiveButton("Next", null)
@@ -76,10 +79,15 @@ public class ColorPickerDialog {
             });
         });
         chooser.show();
+        // A custom (non-preset) accent has no static overlay: tint the
+        // buttons with the exact color now that they exist.
+        GhostNexDialogs.tintButtons(chooser, mContext);
     }
 
     private void showHsvPicker() {
-        View view = LayoutInflater.from(mContext).inflate(R.layout.dialog_color_picker_hsv, null);
+        // Inflate with the dialog's themed context so the SeekBar tints
+        // follow the chosen accent (colorControlActivated in the overlay).
+        View view = LayoutInflater.from(GhostNexDialogs.themedContext(mContext)).inflate(R.layout.dialog_color_picker_hsv, null);
         HsvColorWheelView wheel = view.findViewById(R.id.color_wheel);
         SeekBar brightnessBar = view.findViewById(R.id.seek_brightness);
         View preview = view.findViewById(R.id.color_preview);
@@ -134,7 +142,7 @@ public class ColorPickerDialog {
             }
         });
 
-        new AlertDialog.Builder(mContext)
+        AlertDialog hsvDialog = GhostNexDialogs.appCompatBuilder(mContext)
             .setTitle("Custom Color (HSV)")
             .setView(view)
             .setPositiveButton("OK", (d, w) -> {
@@ -142,10 +150,15 @@ public class ColorPickerDialog {
             })
             .setNegativeButton("Cancel", null)
             .show();
+        // A custom (non-preset) accent has no static overlay: tint the
+        // buttons with the exact color now that they exist.
+        GhostNexDialogs.tintButtons(hsvDialog, mContext);
     }
 
     private void showRgbPicker() {
-        View view = LayoutInflater.from(mContext).inflate(R.layout.dialog_color_picker_rgb, null);
+        // Inflate with the dialog's themed context so the SeekBar tints
+        // follow the chosen accent (colorControlActivated in the overlay).
+        View view = LayoutInflater.from(GhostNexDialogs.themedContext(mContext)).inflate(R.layout.dialog_color_picker_rgb, null);
         View preview = view.findViewById(R.id.color_preview);
         SeekBar seekR = view.findViewById(R.id.seek_r);
         SeekBar seekG = view.findViewById(R.id.seek_g);
@@ -215,7 +228,7 @@ public class ColorPickerDialog {
             }
         });
 
-        new AlertDialog.Builder(mContext)
+        AlertDialog rgbDialog = GhostNexDialogs.appCompatBuilder(mContext)
             .setTitle("Custom Color (RGB)")
             .setView(view)
             .setPositiveButton("OK", (d, w) -> {
@@ -223,6 +236,9 @@ public class ColorPickerDialog {
             })
             .setNegativeButton("Cancel", null)
             .show();
+        // A custom (non-preset) accent has no static overlay: tint the
+        // buttons with the exact color now that they exist.
+        GhostNexDialogs.tintButtons(rgbDialog, mContext);
     }
 
     private static String colorToHex(int color) {

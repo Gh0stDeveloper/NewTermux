@@ -10,7 +10,7 @@ import android.view.WindowManager;
 
 import com.ghostnex.termux.BuildConfig;
 import com.ghostnex.termux.R;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.termux.shared.interact.GhostNexDialogs;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.termux.crash.TermuxCrashUtils;
 import com.termux.shared.termux.file.TermuxFileUtils;
@@ -487,7 +487,8 @@ public final class TermuxInstaller {
 
         activity.runOnUiThread(() -> {
             try {
-                new MaterialAlertDialogBuilder(activity).setTitle(R.string.bootstrap_error_title).setMessage(R.string.bootstrap_error_body)
+                androidx.appcompat.app.AlertDialog errorDialog =
+                    GhostNexDialogs.materialBuilder(activity).setTitle(R.string.bootstrap_error_title).setMessage(R.string.bootstrap_error_body)
                     .setNegativeButton(R.string.bootstrap_error_abort, (dialog, which) -> {
                         dialog.dismiss();
                         activity.finish();
@@ -500,6 +501,9 @@ public final class TermuxInstaller {
                         deleteBootstrapPath("termux prefix directory", TERMUX_PREFIX_DIR_PATH);
                         TermuxInstaller.setupBootstrapIfNeeded(activity, whenDone);
                     }).show();
+                // A custom (non-preset) accent has no static overlay: tint
+                // the buttons with the exact color now that they exist.
+                GhostNexDialogs.tintButtons(errorDialog, activity);
             } catch (WindowManager.BadTokenException e1) {
                 // Activity already dismissed - ignore.
             }

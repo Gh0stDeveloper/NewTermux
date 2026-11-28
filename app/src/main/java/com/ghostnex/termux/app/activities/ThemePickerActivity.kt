@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -255,10 +256,14 @@ private fun ThemePickerScreen(onBack: () -> Unit) {
         }
     }
 
-    // Scope chooser for the custom terminal-theme editor
+    // Scope chooser for the custom terminal-theme editor.
+    // Compose AlertDialog (drawn from the Compose color scheme, NOT the View
+    // theme), styled like GhostNexDialogTheme: surface container, 28dp corners.
     if (showScope) {
         AlertDialog(
             onDismissRequest = { showScope = false },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text(stringResource(R.string.theme_custom_scope_title)) },
             text = {
                 Column {
@@ -308,13 +313,13 @@ private fun LayoutChoiceRow(
         Text(label, modifier = Modifier.width(96.dp), style = MaterialTheme.typography.bodyLarge)
         options.forEach { (value, title) ->
             val active = value == selected
-            val shape = RoundedCornerShape(20.dp)
+            val shape = RoundedCornerShape(22.dp)
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(40.dp)
+                    .height(44.dp)
                     .clip(shape)
-                    .background(if (active) Color(accent) else Color.Transparent)
+                    .background(if (active) Color(accent) else MaterialTheme.colorScheme.surfaceContainer)
                     .border(1.dp, if (active) Color(accent) else MaterialTheme.colorScheme.outline, shape)
                     .clickable { onSelect(value) },
                 contentAlignment = Alignment.Center,
@@ -342,20 +347,31 @@ private fun SectionHeader(text: String) {
 
 @Composable
 private fun TerminalThemeCard(key: String, active: Boolean, accent: Int, onClick: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    val shape = RoundedCornerShape(20.dp)
+    Card(
+        modifier = Modifier.fillMaxWidth()
+            .border(
+                width = if (active) 2.dp else 1.dp,
+                color = if (active) Color(accent) else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                shape = shape,
+            )
+            .clickable(onClick = onClick),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             TerminalPreview(
                 colors = NewTermuxColorTheme.getPreviewColors(key),
-                active = active,
-                accent = accent,
-                modifier = Modifier.fillMaxWidth().aspectRatio(1.3f).padding(4.dp),
+                modifier = Modifier.fillMaxWidth().aspectRatio(1.3f).padding(6.dp),
             )
             Text(
                 NewTermuxColorTheme.getThemeName(key),
                 style = MaterialTheme.typography.bodySmall,
+                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(bottom = 6.dp, start = 4.dp, end = 4.dp),
+                modifier = Modifier.padding(bottom = 8.dp, start = 4.dp, end = 4.dp),
             )
         }
     }
@@ -363,9 +379,9 @@ private fun TerminalThemeCard(key: String, active: Boolean, accent: Int, onClick
 
 /** Compose re-draw of the former ThemePreviewView. colors = {bg, fg, toolbar, green, cursor}. */
 @Composable
-private fun TerminalPreview(colors: IntArray, active: Boolean, accent: Int, modifier: Modifier = Modifier) {
+private fun TerminalPreview(colors: IntArray, modifier: Modifier = Modifier) {
     val textPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.MONOSPACE } }
-    Canvas(modifier = modifier.clip(RoundedCornerShape(4.dp))) {
+    Canvas(modifier = modifier.clip(RoundedCornerShape(16.dp))) {
         val d = 1.dp.toPx()
         val w = size.width
         val h = size.height
@@ -414,26 +430,22 @@ private fun TerminalPreview(colors: IntArray, active: Boolean, accent: Int, modi
                 drawRect(cursor, topLeft = Offset(cx2, y - ts), size = androidx.compose.ui.geometry.Size(5 * d, ts + 1.5f * d))
             }
         }
-
-        if (active) {
-            val sw = 2.5f * d
-            drawRect(
-                color = Color(accent),
-                topLeft = Offset(sw / 2f, sw / 2f),
-                size = androidx.compose.ui.geometry.Size(w - sw, h - sw),
-                style = Stroke(width = sw),
-            )
-        }
     }
 }
 
 @Composable
 private fun AccentSwatch(color: Int, active: Boolean, isCustomSlot: Boolean, label: String, onClick: () -> Unit) {
+    // Ring + check in a color that contrasts with the swatch itself, so the
+    // selection stays visible on light accents too (a white ring vanished
+    // on e.g. yellow). The custom slot's grey placeholder is dark enough
+    // for a white ring.
+    val onSwatch = if (androidx.core.graphics.ColorUtils.calculateLuminance(color) > 0.5f) Color(0xFF1B1029) else Color.White
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
     ) {
-        Canvas(modifier = Modifier.size(52.dp)) {
+        val outlineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+        Canvas(modifier = Modifier.size(56.dp)) {
             val cx = size.width / 2f
             val cy = size.height / 2f
             val d = 1.dp.toPx()
@@ -453,12 +465,20 @@ private fun AccentSwatch(color: Int, active: Boolean, isCustomSlot: Boolean, lab
             } else {
                 drawCircle(Color(color), radius = radius, center = Offset(cx, cy))
             }
+            if (!active) {
+                drawCircle(
+                    outlineColor,
+                    radius = radius + 1 * d,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = 1 * d),
+                )
+            }
             if (active) {
                 val sw = 2.5f * d
-                drawCircle(Color.White, radius = radius - sw / 2f, center = Offset(cx, cy), style = Stroke(width = sw))
+                drawCircle(onSwatch, radius = radius - sw / 2f, center = Offset(cx, cy), style = Stroke(width = sw))
                 drawIntoCanvas { c ->
                     val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        this.color = android.graphics.Color.WHITE
+                        this.color = onSwatch.toArgb()
                         textAlign = Paint.Align.CENTER
                         isFakeBoldText = true
                         textSize = 14 * d
@@ -470,6 +490,7 @@ private fun AccentSwatch(color: Int, active: Boolean, isCustomSlot: Boolean, lab
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
+            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
@@ -490,6 +511,8 @@ private fun CustomThemeEditorDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text(stringResource(R.string.theme_custom_theme_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
@@ -504,7 +527,8 @@ private fun CustomThemeEditorDialog(
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
                                 .clickable {
                                     ColorPickerDialog(context)
                                         .setInitialColor(colorMap[key] ?: 0xFF808080.toInt())
