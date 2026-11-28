@@ -86,9 +86,16 @@ public class TermuxShellEnvironment extends AndroidShellEnvironment {
                 environment.put(ENV_PATH, TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + ":" + TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/applets");
                 environment.put(ENV_LD_LIBRARY_PATH, TermuxConstants.TERMUX_LIB_PREFIX_DIR_PATH);
             } else {
-                // Termux binaries on Android 7+ rely on DT_RUNPATH, so LD_LIBRARY_PATH should be unset by default
+                // GhostNex: do NOT rely on DT_RUNPATH alone. The patched RUNPATH is
+                // "/data/data/com.ghostnex.termux//lib" (double slash, unavoidable with
+                // same-length patching for this package name) and it resolves through
+                // the <data>/lib symlink, which Android owns and may restore. On a real
+                // device (v1.0.0) bash failed to find libreadline.so.8 through that
+                // RUNPATH while LD_LIBRARY_PATH was unset, so set LD_LIBRARY_PATH to
+                // the REAL bootstrap lib dir (no symlink, no "//"). The linker searches
+                // LD_LIBRARY_PATH before RUNPATH.
                 environment.put(ENV_PATH, TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH);
-                environment.remove(ENV_LD_LIBRARY_PATH);
+                environment.put(ENV_LD_LIBRARY_PATH, TermuxConstants.TERMUX_BOOTSTRAP_LIB_DIR_PATH);
             }
         }
 
