@@ -31,7 +31,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+import com.termux.shared.interact.GhostNexDialogs;
 
 import com.ghostnex.termux.BuildConfig;
 import com.ghostnex.termux.R;
@@ -486,7 +487,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Mark as prompted up front so this only ever appears once, regardless of the user's choice.
         com.ghostnex.features.NewTermuxSettings.setBatteryOptPrompted(this, true);
 
-        new MaterialAlertDialogBuilder(this)
+        // Battery-optimization nudge: built through GhostNexDialogs so it
+        // follows the user's accent color (violet by default).
+        androidx.appcompat.app.AlertDialog batteryDialog = GhostNexDialogs.materialBuilder(this)
             .setTitle(R.string.battery_opt_prompt_title)
             .setMessage(R.string.battery_opt_prompt_message)
             .setPositiveButton(R.string.battery_opt_prompt_allow, (d, w) -> {
@@ -498,6 +501,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             })
             .setNegativeButton(R.string.battery_opt_prompt_later, null)
             .show();
+        // A custom (non-preset) accent has no static overlay: tint the
+        // buttons with the exact color now that they exist.
+        GhostNexDialogs.tintButtons(batteryDialog, this);
     }
 
     private void applyAccentColor() {
@@ -539,6 +545,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         // Floating window border / title follows the accent too
         if (mFloatingWindow != null) mFloatingWindow.applyAccentColor();
+
+        // Dual-screen deck button in the status line keeps the static violet
+        // tint from its layout; tint it with the accent like the others.
+        ImageButton btnDeck = findViewById(R.id.status_btn_deck);
+        if (btnDeck != null) btnDeck.setColorFilter(color);
+
+        // Extra-keys active state (CTRL/ALT/...): the bar reads its active
+        // text color from the static theme at construction, so push the
+        // accent in and repaint the already-created special buttons
+        // (getExtraKeysView() also covers the dual-screen deck's keys).
+        ExtraKeysView extraKeysView = getExtraKeysView();
+        if (extraKeysView != null) {
+            extraKeysView.setButtonActiveTextColor(color);
+            extraKeysView.refreshButtonColors();
+        }
     }
 
     private void applyFeatureSettings() {
@@ -599,7 +620,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         if (mIsInvalidState) return;
 
-        if (mFloatingWindow != null) { mFloatingWindow.close(); mFloatingWindow = null; }
+        if (mFloatingWindow != null) {
+            // In-app window dies with the activity. The overlay does NOT: it
+            // must keep floating over other apps after the activity is gone
+            // (minimized / swiped from recents / reclaimed). It is held in
+            // FloatingTerminalWindow's static slot and the next activity
+            // rebinds it in onServiceConnected(); the process stays alive
+            // because TermuxService is a foreground service.
+            if (!mFloatingWindow.isOverlay()) mFloatingWindow.close();
+            mFloatingWindow = null;
+        }
         DeckBridge.hideDeck();
         DeckBridge.clearActivity(this);
 
@@ -679,6 +709,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         // Update the {@link TerminalSession} and {@link TerminalEmulator} clients.
         mTermuxService.setTermuxTerminalSessionClient(mTermuxTerminalSessionActivityClient);
+
+        // Adopt an overlay window that outlived the previous activity
+        // (onDestroy() deliberately does not close it): same window, same
+        // mini-term session, now pointed at this activity.
+        FloatingTerminalWindow overlay = FloatingTerminalWindow.getOverlayWindow();
+        if (overlay != null && overlay.isShowing()) {
+            mFloatingWindow = overlay;
+            overlay.rebind(this);
+        }
 
         // Now that the service is connected and sessions exist, populate the session chips.
         updateSessionTabs();
@@ -923,9 +962,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mTerminalView.setKeyboardSuggestionsEnabled(nowEnabled);
                 if (mAutoCorrectHandler != null) mAutoCorrectHandler.setEnabled(nowEnabled);
                 NewTermuxSettings.setKeyboardSuggestions(this, nowEnabled);
-                int color = getResources().getColor(
-                    nowEnabled ? R.color.nt_primary : R.color.nt_on_surface, getTheme());
-                btnAC.setTextColor(color);
+                // Enabled state uses the chosen accent, not the static violet.
+                btnAC.setTextColor(nowEnabled ? NewTermuxTheme.getAccentColor(this)
+                    : getResources().getColor(R.color.nt_on_surface, getTheme()));
             });
         }
 
@@ -1070,8 +1109,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             showToast("Terminal service not ready yet", false);
             return;
         }
+        // An overlay that outlived its activity is still on screen: adopt it
+        // instead of opening a second window over it.
+        FloatingTerminalWindow overlay = FloatingTerminalWindow.getOverlayWindow();
+        if (overlay != null && overlay.isShowing()) {
+            mFloatingWindow = overlay;
+            overlay.rebind(this);
+            overlay.showAsOverlay(); // bring to front + focus + keyboard
+            return;
+        }
         if (mFloatingWindow == null) mFloatingWindow = new FloatingTerminalWindow(this);
         mFloatingWindow.showAsOverlay();
+    }
+
+    /** The floating mini-terminal window, if one is currently owned by this activity. */
+    public FloatingTerminalWindow getFloatingWindow() {
+        return mFloatingWindow;
     }
 
     /** Update the horizontal session pip row with live mini terminal previews. */
@@ -1540,8 +1593,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void updateSTTButtonState(boolean isListening) {
         if (mBtnSTT == null) return;
         mBtnSTT.setImageResource(isListening ? R.drawable.ic_mic_off : R.drawable.ic_mic);
-        int color = getResources().getColor(
-            isListening ? R.color.nt_stt_listening : R.color.nt_stt_idle, getTheme());
+        // Idle state uses the chosen accent, not the static violet.
+        int color = isListening ? getResources().getColor(R.color.nt_stt_listening, getTheme())
+            : NewTermuxTheme.getAccentColor(this);
         mBtnSTT.setColorFilter(color);
     }
 
@@ -1748,22 +1802,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         String currentName = prefs.getString("btn_" + (idx + 1) + "_name", defName);
         String currentCmd  = prefs.getString("btn_" + (idx + 1) + "_cmd",  defCmd);
 
-        android.widget.LinearLayout layout = new android.widget.LinearLayout(this);
+        // Built through GhostNexDialogs so the dialog follows the user's
+        // accent; the fields are created with the dialog's themed context so
+        // their underlines/cursors use the accent too.
+        android.content.Context dialogContext = GhostNexDialogs.themedContext(this);
+        android.widget.LinearLayout layout = new android.widget.LinearLayout(dialogContext);
         layout.setOrientation(android.widget.LinearLayout.VERTICAL);
         int pad = Math.round(16 * getResources().getDisplayMetrics().density);
         layout.setPadding(pad, pad, pad, 0);
 
-        EditText nameField = new EditText(this);
+        EditText nameField = new EditText(dialogContext);
         nameField.setHint("Button label");
         nameField.setText(currentName);
         layout.addView(nameField);
 
-        EditText cmdField = new EditText(this);
+        EditText cmdField = new EditText(dialogContext);
         cmdField.setHint("Command");
         cmdField.setText(currentCmd);
         layout.addView(cmdField);
 
-        new AlertDialog.Builder(this)
+        AlertDialog editButtonDialog = GhostNexDialogs.alertBuilder(this)
             .setTitle("Edit Button " + (idx + 1))
             .setView(layout)
             .setPositiveButton("Save", (d, w) -> {
@@ -1784,6 +1842,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             })
             .setNegativeButton("Cancel", null)
             .show();
+        // A custom (non-preset) accent has no static overlay: tint the
+        // buttons with the exact color now that they exist.
+        GhostNexDialogs.tintButtons(editButtonDialog, this);
     }
 
 
@@ -1827,7 +1888,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
             runOnUiThread(() -> {
                 CharSequence[] items = finalEntries.toArray(new CharSequence[0]);
-                new AlertDialog.Builder(this)
+                AlertDialog scriptDialog = GhostNexDialogs.alertBuilder(this)
                     .setTitle("Make Script — select commands")
                     .setMultiChoiceItems(items, checked, (d, which, isChecked) -> checked[which] = isChecked)
                     .setPositiveButton("Save Script", (d, w) -> {
@@ -1846,6 +1907,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     })
                     .setNegativeButton("Cancel", null)
                     .show();
+                // A custom (non-preset) accent has no static overlay: tint
+                // the buttons with the exact color now that they exist.
+                GhostNexDialogs.tintButtons(scriptDialog, this);
             });
         }).start();
     }
@@ -1980,7 +2044,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void showKillSessionDialog(TerminalSession session) {
         if (session == null) return;
 
-        final AlertDialog.Builder b = new AlertDialog.Builder(this);
+        final AlertDialog.Builder b = GhostNexDialogs.alertBuilder(this);
         b.setIcon(android.R.drawable.ic_dialog_alert);
         b.setMessage(R.string.title_confirm_kill_process);
         b.setPositiveButton(android.R.string.yes, (dialog, id) -> {
@@ -1988,7 +2052,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             session.finishIfRunning();
         });
         b.setNegativeButton(android.R.string.no, null);
-        b.show();
+        AlertDialog killDialog = b.show();
+        // A custom (non-preset) accent has no static overlay: tint the
+        // buttons with the exact color now that they exist.
+        GhostNexDialogs.tintButtons(killDialog, this);
     }
 
     private void onResetTerminalSession(TerminalSession session) {
@@ -2009,10 +2076,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         } catch (ActivityNotFoundException | IllegalArgumentException e) {
             // The startActivity() call is not documented to throw IllegalArgumentException.
             // However, crash reporting shows that it sometimes does, so catch it here.
-            new AlertDialog.Builder(this).setMessage(getString(R.string.error_styling_not_installed))
+            AlertDialog stylingDialog = GhostNexDialogs.alertBuilder(this).setMessage(getString(R.string.error_styling_not_installed))
                 .setPositiveButton(R.string.action_styling_install,
                     (dialog, which) -> ActivityUtils.startActivity(this, new Intent(Intent.ACTION_VIEW, Uri.parse(TermuxConstants.TERMUX_STYLING_FDROID_PACKAGE_URL))))
                 .setNegativeButton(android.R.string.cancel, null).show();
+            // A custom (non-preset) accent has no static overlay: tint the
+            // buttons with the exact color now that they exist.
+            GhostNexDialogs.tintButtons(stylingDialog, this);
         }
     }
     private void toggleKeepScreenOn() {

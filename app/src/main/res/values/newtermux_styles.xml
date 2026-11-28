@@ -52,10 +52,158 @@
     <style name="GhostNexDialogTheme" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
         <item name="colorPrimary">@color/nt_primary</item>
         <item name="colorOnPrimary">@color/nt_on_primary</item>
+        <item name="colorSecondary">@color/nt_primary</item>
+        <item name="colorOnSecondary">@color/nt_on_primary</item>
         <item name="colorSurface">@color/nt_surface</item>
         <item name="colorOnSurface">@color/nt_on_surface</item>
         <item name="backgroundTint">@color/nt_surface</item>
+        <!-- Framework AlertDialog buttons and EditText/SeekBar tints resolve
+             these two; keeping them on the accent makes framework dialogs
+             (AlertDialog.Builder) match the Material ones. -->
+        <item name="android:colorAccent">@color/nt_primary</item>
+        <item name="colorControlActivated">@color/nt_primary</item>
         <item name="dialogCornerRadius">28dp</item>
+    </style>
+
+    <!-- Per-accent dialog overlays: one child of GhostNexDialogTheme per preset
+         accent color (see NewTermuxTheme.COLORS). GhostNexDialogs picks the
+         overlay matching the stored accent at dialog-construction time, so
+         dialogs follow the accent the user chose in Settings instead of
+         staying violet. Each overlay only overrides M2/platform attributes
+         with LITERAL colors — never a Material3-only attribute — so the
+         ghostnex-6 crash (backgroundTint = ?attr/colorSurfaceContainerHigh)
+         cannot come back. colorOnPrimary is the dark #1B1029 for every accent
+         except Deep Violet, where white reads better (relative luminance
+         0.151, below the 0.179 black/white crossover). A custom (non-preset)
+         accent has no overlay: those dialogs fall back to this base violet
+         theme and GhostNexDialogs tints their buttons with the exact color. -->
+    <style name="GhostNexDialogTheme_Violet" parent="GhostNexDialogTheme">
+        <item name="colorPrimary">#BB86FC</item>
+        <item name="colorOnPrimary">#1B1029</item>
+        <item name="colorSecondary">#BB86FC</item>
+        <item name="colorOnSecondary">#1B1029</item>
+        <item name="android:colorAccent">#BB86FC</item>
+        <item name="colorControlActivated">#BB86FC</item>
+    </style>
+    <style name="GhostNexDialogTheme_Blue" parent="GhostNexDialogTheme">
+        <item name="colorPrimary">#2196F3</item>
+        <item name="colorOnPrimary">#1B1029</item>
+        <item name="colorSecondary">#2196F3</item>
+        <item name="colorOnSecondary">#1B1029</item>
+        <item name="android:colorAccent">#2196F3</item>
+        <item name="colorControlActivated">#2196F3</item>
+    </style>
+    <style name="GhostNexDialogTheme_Green" parent="GhostNexDialogTheme">
+        <item name="colorPrimary">#4CAF50</item>
+        <item name="colorOnPrimary">#1B1029</item>
+        <item name="colorSecondary">#4CAF50</item>
+        <item name="colorOnSecondary">#1B1029</item>
+        <item name="android:colorAccent">#4CAF50</item>
+        <item name="colorControlActivated">#4CAF50</item>
+    </style>
+    <style name="GhostNexDialogTheme_Orange" parent="GhostNexDialogTheme">
+        <item name="colorPrimary">#FF9800</item>
+        <item name="colorOnPrimary">#1B1029</item>
+        <item name="colorSecondary">#FF9800</item>
+        <item name="colorOnSecondary">#1B1029</item>
+        <item name="android:colorAccent">#FF9800</item>
+        <item name="colorControlActivated">#FF9800</item>
+    </style>
+    <style name="GhostNexDialogTheme_Red" parent="GhostNexDialogTheme">
+        <item name="colorPrimary">#F44336</item>
+        <item name="colorOnPrimary">#1B1029</item>
+        <item name="colorSecondary">#F44336</item>
+        <item name="colorOnSecondary">#1B1029</item>
+        <item name="android:colorAccent">#F44336</item>
+        <item name="colorControlActivated">#F44336</item>
+    </style>
+    <style name="GhostNexDialogTheme_Teal" parent="GhostNexDialogTheme">
+        <item name="colorPrimary">#00BCD4</item>
+        <item name="colorOnPrimary">#1B1029</item>
+        <item name="colorSecondary">#00BCD4</item>
+        <item name="colorOnSecondary">#1B1029</item>
+        <item name="android:colorAccent">#00BCD4</item>
+        <item name="colorControlActivated">#00BCD4</item>
+    </style>
+    <style name="GhostNexDialogTheme_Pink" parent="GhostNexDialogTheme">
+        <item name="colorPrimary">#E91E63</item>
+        <item name="colorOnPrimary">#1B1029</item>
+        <item name="colorSecondary">#E91E63</item>
+        <item name="colorOnSecondary">#1B1029</item>
+        <item name="android:colorAccent">#E91E63</item>
+        <item name="colorControlActivated">#E91E63</item>
+    </style>
+    <style name="GhostNexDialogTheme_Gold" parent="GhostNexDialogTheme">
+        <item name="colorPrimary">#FFC107</item>
+        <item name="colorOnPrimary">#1B1029</item>
+        <item name="colorSecondary">#FFC107</item>
+        <item name="colorOnSecondary">#1B1029</item>
+        <item name="android:colorAccent">#FFC107</item>
+        <item name="colorControlActivated">#FFC107</item>
+    </style>
+    <style name="GhostNexDialogTheme_White" parent="GhostNexDialogTheme">
+        <item name="colorPrimary">#FFFFFF</item>
+        <item name="colorOnPrimary">#1B1029</item>
+        <item name="colorSecondary">#FFFFFF</item>
+        <item name="colorOnSecondary">#1B1029</item>
+        <item name="android:colorAccent">#FFFFFF</item>
+        <item name="colorControlActivated">#FFFFFF</item>
+    </style>
+    <style name="GhostNexDialogTheme_Indigo" parent="GhostNexDialogTheme">
+        <item name="colorPrimary">#7986CB</item>
+        <item name="colorOnPrimary">#1B1029</item>
+        <item name="colorSecondary">#7986CB</item>
+        <item name="colorOnSecondary">#1B1029</item>
+        <item name="android:colorAccent">#7986CB</item>
+        <item name="colorControlActivated">#7986CB</item>
+    </style>
+    <style name="GhostNexDialogTheme_Cyan" parent="GhostNexDialogTheme">
+        <item name="colorPrimary">#4DD0E1</item>
+        <item name="colorOnPrimary">#1B1029</item>
+        <item name="colorSecondary">#4DD0E1</item>
+        <item name="colorOnSecondary">#1B1029</item>
+        <item name="android:colorAccent">#4DD0E1</item>
+        <item name="colorControlActivated">#4DD0E1</item>
+    </style>
+    <style name="GhostNexDialogTheme_Lime" parent="GhostNexDialogTheme">
+        <item name="colorPrimary">#9CCC65</item>
+        <item name="colorOnPrimary">#1B1029</item>
+        <item name="colorSecondary">#9CCC65</item>
+        <item name="colorOnSecondary">#1B1029</item>
+        <item name="android:colorAccent">#9CCC65</item>
+        <item name="colorControlActivated">#9CCC65</item>
+    </style>
+    <style name="GhostNexDialogTheme_Amber" parent="GhostNexDialogTheme">
+        <item name="colorPrimary">#FFB300</item>
+        <item name="colorOnPrimary">#1B1029</item>
+        <item name="colorSecondary">#FFB300</item>
+        <item name="colorOnSecondary">#1B1029</item>
+        <item name="android:colorAccent">#FFB300</item>
+        <item name="colorControlActivated">#FFB300</item>
+    </style>
+    <style name="GhostNexDialogTheme_Brown" parent="GhostNexDialogTheme">
+        <item name="colorPrimary">#A1887F</item>
+        <item name="colorOnPrimary">#1B1029</item>
+        <item name="colorSecondary">#A1887F</item>
+        <item name="colorOnSecondary">#1B1029</item>
+        <item name="android:colorAccent">#A1887F</item>
+        <item name="colorControlActivated">#A1887F</item>
+    </style>
+    <style name="GhostNexDialogTheme_Graphite" parent="GhostNexDialogTheme">
+        <item name="colorPrimary">#9E9E9E</item>
+        <item name="colorOnPrimary">#1B1029</item>
+        <item name="colorSecondary">#9E9E9E</item>
+        <item name="colorOnSecondary">#1B1029</item>
+        <item name="android:colorAccent">#9E9E9E</item>
+        <item name="colorControlActivated">#9E9E9E</item>
+    </style>
+    <style name="GhostNexDialogTheme_DeepViolet" parent="GhostNexDialogTheme">
+        <item name="colorPrimary">#7E57C2</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSecondary">#7E57C2</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="android:colorAccent">#7E57C2</item>
+        <item name="colorControlActivated">#7E57C2</item>
     </style>
 
     <!-- Floating Action Button -->

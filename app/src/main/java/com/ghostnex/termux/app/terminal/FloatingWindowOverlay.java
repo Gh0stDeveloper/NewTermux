@@ -47,7 +47,11 @@ public final class FloatingWindowOverlay {
      * the speed-dial; nothing is opened automatically here.
      */
     public static void requestOverlayPermission(TermuxActivity activity) {
-        new MaterialAlertDialogBuilder(activity)
+        // Explicit GhostNexDialogTheme (M2 parent, literal backgroundTint):
+        // the crash of ghostnex-6 was a Material3-only attribute
+        // (?attr/colorSurfaceContainerHigh) resolved from the M2 activity
+        // theme, so this dialog must never rely on a default/M3 overlay.
+        new MaterialAlertDialogBuilder(activity, R.style.GhostNexDialogTheme)
             .setTitle(R.string.floating_window_permission_title)
             .setMessage(R.string.floating_window_permission_message)
             .setPositiveButton(R.string.floating_window_permission_open_settings, (dialog, which) -> {

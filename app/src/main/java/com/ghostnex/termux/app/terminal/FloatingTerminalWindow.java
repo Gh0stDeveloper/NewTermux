@@ -46,6 +46,35 @@ import java.util.LinkedHashSet;
  *       it lives while the GhostNex Termux process is alive.</li>
  * </ul>
  *
+ * <p>Why the overlay used to be decoration-only (fixed here):</p>
+ * <ul>
+ *   <li>It was created with FLAG_NOT_FOCUSABLE, so its TerminalView could never
+ *       gain window focus and the IME ignored every showSoftInput() call. The
+ *       tap handler cleared the flag only <i>after</i> TerminalView had already
+ *       tried (and failed) to take focus, and the keyboard request raced the
+ *       async updateViewLayout(). The overlay is now focusable from creation
+ *       (FLAG_NOT_TOUCH_MODAL instead, so touches outside it still reach the
+ *       app underneath), and focus + keyboard are requested after the window
+ *       has focus.</li>
+ *   <li>The TerminalView is built in code (new TerminalView(...)), so unlike
+ *       the main terminal — which gets android:focusableInTouchMode from its
+ *       layout XML — it was never focusable at all. It now sets focusable and
+ *       focusableInTouchMode explicitly. This also fixes typing in the in-app
+ *       window.</li>
+ *   <li>TermuxActivity.onDestroy() closed the window unconditionally, so the
+ *       overlay died with the activity (swipe from recents, system reclaim).
+ *       The overlay now outlives the activity: it is held in a static slot
+ *       and the next activity rebinds it (see {@link #rebind(TermuxActivity)}).
+ *       The process itself is kept alive by TermuxService, which is already a
+ *       foreground service (START_STICKY + startForeground), so no second
+ *       service is needed.</li>
+ *   <li>Session output never redrew while the app was in the background:
+ *       TermuxTerminalSessionActivityClient.onTextChanged() returned early
+ *       when the activity was not visible, and the service client ignored
+ *       text changes entirely. Both clients now forward text changes to the
+ *       surviving overlay.</li>
+ * </ul>
+ *
  * Pinch-to-zoom changes this window's own font size (the main terminal keeps
  * its own size). Input goes through {@link FloatingTerminalViewClient}, which
  * delegates most behaviour to the activity's main terminal client and only
@@ -60,7 +89,22 @@ public class FloatingTerminalWindow {
     private static final int TITLE_BAR_HEIGHT_DP = 40;
     private static final int RESIZE_GRIP_DP = 28;
 
-    private final TermuxActivity mActivity;
+    /** The overlay window currently on screen, if any. Held statically so it
+     * outlives the activity that opened it: TermuxActivity.onDestroy() must
+     * not close the overlay, and the next activity instance rebinds this same
+     * object (see {@link #rebind(TermuxActivity)}) instead of opening a
+     * second window. Cleared by {@link #close()}. The views keep the
+     * activity Context they were built with; rebind only swaps the live
+     * references (activity, WindowManager) used for new operations. */
+    private static FloatingTerminalWindow sOverlayWindow;
+
+    /** The overlay window currently on screen, or null. */
+    public static FloatingTerminalWindow getOverlayWindow() {
+        return sOverlayWindow;
+    }
+
+    /** Non-final: {@link #rebind(TermuxActivity)} swaps it when a new activity adopts a surviving overlay. */
+    private TermuxActivity mActivity;
 
     private FrameLayout mWindowView;
     private LinearLayout mTitleBar;
@@ -95,6 +139,35 @@ public class FloatingTerminalWindow {
         return mShowing;
     }
 
+    /** True if this window is currently shown as a system overlay. */
+    public boolean isOverlay() {
+        return mShowing && mIsOverlay;
+    }
+
+    /**
+     * Point this window at a new activity instance. Used when an overlay that
+     * outlived its activity is adopted by the next TermuxActivity: the view
+     * hierarchy and the mini-term session stay exactly as they were, only the
+     * activity used for fresh lookups (preferences, service, IME) changes.
+     * Also refreshes the screen, which may have gone stale while no activity
+     * was bound.
+     */
+    public void rebind(TermuxActivity activity) {
+        if (activity == null) return;
+        mActivity = activity;
+        if (mIsOverlay) {
+            mWindowManager = (WindowManager) activity.getApplicationContext()
+                .getSystemService(Context.WINDOW_SERVICE);
+            if (mShowing && mWindowView != null && mOverlayParams != null) {
+                try {
+                    mWindowManager.updateViewLayout(mWindowView, mOverlayParams);
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        if (mTerminalView != null) mTerminalView.onScreenUpdated();
+    }
+
     public TerminalSession getSession() {
         return mSession;
     }
@@ -117,6 +190,15 @@ public class FloatingTerminalWindow {
     /**
      * Show the same window floating over other apps. Callers must check
      * {@link FloatingWindowOverlay#canDrawOverlays(Context)} first.
+     *
+     * The window is FOCUSABLE from creation (no FLAG_NOT_FOCUSABLE): that is
+     * what lets the TerminalView take focus and the IME target it, i.e. what
+     * makes typing possible. FLAG_NOT_TOUCH_MODAL keeps touches outside the
+     * window going to the app underneath, so the user can still use the other
+     * app without closing the mini-term; tapping the terminal takes focus
+     * back and the keyboard returns. SOFT_INPUT_ADJUST_RESIZE shrinks the
+     * window above the keyboard instead of letting the keyboard cover the
+     * line being typed.
      */
     public void showAsOverlay() {
         if (mShowing) {
@@ -126,16 +208,21 @@ public class FloatingTerminalWindow {
         }
         buildWindow();
         mIsOverlay = true;
-        mWindowManager = (WindowManager) mActivity.getSystemService(Context.WINDOW_SERVICE);
+        // Application context, not the activity: the WindowManager outlives
+        // the activity, and so does this window (see rebind()).
+        mWindowManager = (WindowManager) mActivity.getApplicationContext()
+            .getSystemService(Context.WINDOW_SERVICE);
         mOverlayParams = new WindowManager.LayoutParams(
             mInAppParams.width, mInAppParams.height,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             android.graphics.PixelFormat.TRANSLUCENT);
+        mOverlayParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
         mOverlayParams.gravity = Gravity.TOP | Gravity.START;
         mOverlayParams.x = mSavedX;
         mOverlayParams.y = mSavedY;
         mWindowManager.addView(mWindowView, mOverlayParams);
+        sOverlayWindow = this;
         mShowing = true;
         focusTerminal();
     }
@@ -155,6 +242,14 @@ public class FloatingTerminalWindow {
         mShowing = false;
         mMinimized = false;
         mMaximized = false;
+        if (sOverlayWindow == this) sOverlayWindow = null;
+        if (mTerminalView != null) {
+            // Do not leave the IME attached to a detached view.
+            try {
+                KeyboardUtils.hideSoftKeyboard(mActivity, mTerminalView);
+            } catch (Exception ignored) {
+            }
+        }
         if (mSession != null) {
             TerminalSession session = mSession;
             mSession = null;
@@ -166,7 +261,10 @@ public class FloatingTerminalWindow {
         mWindowView = null;
     }
 
-    /** Called from TermuxActivity.notifyPipUpdate() when any session's text changes. */
+    /** Called when the mini-term session's text changes. Reached from both
+     * session clients (activity client while the activity is bound, service
+     * client while it is not) so the overlay keeps redrawing while the app is
+     * in the background or its activity is gone. */
     public void notifySessionUpdate(TerminalSession session) {
         if (mShowing && mSession != null && mSession == session && mTerminalView != null) {
             mTerminalView.onScreenUpdated();
@@ -261,6 +359,11 @@ public class FloatingTerminalWindow {
         mTerminalView = new TerminalView(mActivity, null);
         mTerminalView.setLayoutParams(new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // The main terminal gets focusableInTouchMode from its layout XML; this
+        // view is built in code, so without these two lines requestFocus()
+        // silently fails and no keyboard ever appears — in either mode.
+        mTerminalView.setFocusable(true);
+        mTerminalView.setFocusableInTouchMode(true);
         mTerminalView.setTerminalViewClient(new FloatingTerminalViewClient());
         mTerminalView.setTextSize(mFontSize);
         mTerminalView.setKeepScreenOn(mActivity.getPreferences().shouldKeepScreenOn());
@@ -325,13 +428,18 @@ public class FloatingTerminalWindow {
 
     private void focusTerminal() {
         if (mTerminalView == null) return;
+        // Same for both hosts now that the overlay is focusable: take focus,
+        // then ask the IME. The post gives the window time to gain focus —
+        // showSoftInput() on an unfocused view/window is silently ignored —
+        // and the hasFocus() guard keeps the keyboard from popping up over
+        // another app if the user already moved on.
         mTerminalView.requestFocus();
-        // Overlay windows are FLAG_NOT_FOCUSABLE until tapped: tapping the terminal
-        // (onSingleTapUp) shows the keyboard. In-app, request it right away.
-        if (!mIsOverlay) {
-            mTerminalView.postDelayed(
-                () -> KeyboardUtils.showSoftKeyboard(mActivity, mTerminalView), 300);
-        }
+        mTerminalView.postDelayed(() -> {
+            if (mTerminalView == null) return;
+            mTerminalView.requestFocus();
+            if (!mTerminalView.hasFocus()) return;
+            KeyboardUtils.showSoftKeyboard(mActivity, mTerminalView);
+        }, 300);
     }
 
     private void bringToFront() {
@@ -528,16 +636,20 @@ public class FloatingTerminalWindow {
                 }
             }
             if (!term.isMouseTrackingActive() && !e.isFromSource(android.view.InputDevice.SOURCE_MOUSE)) {
-                // Overlay windows are FLAG_NOT_FOCUSABLE: make this one focusable on tap
-                // so the keyboard can target it.
-                if (mIsOverlay) {
-                    mOverlayParams.flags &= ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
-                    try {
-                        mWindowManager.updateViewLayout(mWindowView, mOverlayParams);
-                    } catch (Exception ignored) {
-                    }
+                // TerminalView already called requestFocus() before this callback
+                // and the overlay window is focusable now, so re-requesting
+                // focus + keyboard here is enough (the old code cleared
+                // FLAG_NOT_FOCUSABLE here, after focus had already failed).
+                // Posted: the tap's focus change must settle first, or the
+                // IME ignores the request.
+                if (mTerminalView != null) {
+                    mTerminalView.post(() -> {
+                        if (mTerminalView == null) return;
+                        mTerminalView.requestFocus();
+                        if (!mTerminalView.hasFocus()) return;
+                        KeyboardUtils.showSoftKeyboard(mActivity, mTerminalView);
+                    });
                 }
-                KeyboardUtils.showSoftKeyboard(mActivity, mTerminalView);
             }
         }
 

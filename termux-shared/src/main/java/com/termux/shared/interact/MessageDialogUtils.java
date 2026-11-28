@@ -51,12 +51,14 @@ public class MessageDialogUtils {
                                    final DialogInterface.OnClickListener onNegativeButton,
                                    final DialogInterface.OnDismissListener onDismiss) {
 
-        // Material You 3 dialog: the activity's materialAlertDialogTheme supplies
-        // the dark surface and violet buttons, so no explicit theme or button
-        // colors are needed here.
-        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
+        // Material You 3 dialog: built through GhostNexDialogs so the dark
+        // surface, 28dp corners and button/link colors follow the user's
+        // chosen accent color (violet by default); see GhostNexDialogs.
+        MaterialAlertDialogBuilder builder = GhostNexDialogs.materialBuilder(context);
 
-        LayoutInflater inflater = (LayoutInflater) context.getSystemService( Context.LAYOUT_INFLATER_SERVICE );
+        // Inflate with the dialog's themed context so ?attr/colorPrimary in
+        // the layout (title band) resolves to the chosen accent.
+        LayoutInflater inflater = LayoutInflater.from(GhostNexDialogs.themedContext(context));
         View view = inflater.inflate(R.layout.dialog_show_message, null);
         if (view != null) {
             builder.setView(view);
@@ -82,18 +84,23 @@ public class MessageDialogUtils {
 
         AlertDialog dialog = builder.create();
 
-        // Resolve the message/link colors from the dialog theme so the text
-        // stays legible on the dark dialog surface (the old layout used
-        // near-black text meant for a light dialog).
+        // Resolve the message text color from the dialog theme so it stays
+        // legible on the dark dialog surface (the old layout used near-black
+        // text meant for a light dialog). Links use the stored accent
+        // directly, so they follow it even for a custom (non-preset) color,
+        // which has no static theme overlay.
         TextView messageView = view != null ? view.findViewById(R.id.dialog_message) : null;
         if (messageView != null) {
             int colorOnSurface = resolveThemeColor(dialog.getContext(), com.google.android.material.R.attr.colorOnSurface, 0xFFE1E1E1);
-            int colorPrimary = resolveThemeColor(dialog.getContext(), com.google.android.material.R.attr.colorPrimary, 0xFFBB86FC);
             messageView.setTextColor(colorOnSurface);
-            messageView.setLinkTextColor(colorPrimary);
+            messageView.setLinkTextColor(GhostNexDialogs.getAccentColor(context));
         }
 
         dialog.show();
+
+        // A custom (non-preset) accent has no static overlay: tint the
+        // buttons with the exact color now that they exist.
+        GhostNexDialogs.tintButtons(dialog, context);
     }
 
     /** Resolves a color attribute from the given context's theme, or {@code fallback}. */

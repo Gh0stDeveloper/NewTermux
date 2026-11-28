@@ -305,6 +305,21 @@ public final class ExtraKeysView extends GridLayout {
         mButtonActiveTextColor = buttonActiveTextColor;
     }
 
+    /**
+     * Re-apply the current button text colors to the special buttons
+     * (CTRL, ALT, ...) already created by {@link #reload(ExtraKeysInfo, float)}.
+     * Regular keys always use {@link #mButtonTextColor} and are untouched.
+     * Call after {@link #setButtonActiveTextColor(int)} to make a new accent
+     * color visible immediately without rebuilding the whole extra-keys bar.
+     */
+    public void refreshButtonColors() {
+        for (SpecialButtonState state : mSpecialButtons.values()) {
+            for (MaterialButton button : state.buttons) {
+                button.setTextColor(state.isActive ? mButtonActiveTextColor : mButtonTextColor);
+            }
+        }
+    }
+
 
     /** Get {@link #mButtonBackgroundColor}. */
     public int getButtonBackgroundColor() {
