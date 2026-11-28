@@ -8,9 +8,11 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 
+import com.ghostnex.features.NewTermuxTheme;
 import com.ghostnex.termux.R;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
+import com.termux.shared.interact.GhostNexDialogs;
 
 /**
  * Material You 3 replacement for the deprecated {@code android.app.ProgressDialog}
@@ -92,14 +94,24 @@ public class GhostNexBootstrapProgressDialog {
         runOnUiThread(() -> {
             if (mShown) return;
             mShown = true;
-            View view = LayoutInflater.from(mActivity).inflate(R.layout.dialog_bootstrap_progress, null);
+            // Build through GhostNexDialogs so the dialog (buttons, title,
+            // progress indicator) follows the user's accent color, and
+            // inflate the content with the dialog's themed context so the
+            // ?attr/colorPrimary in the layout resolves to that accent.
+            MaterialAlertDialogBuilder builder = GhostNexDialogs.materialBuilder(mActivity);
+            View view = LayoutInflater.from(GhostNexDialogs.themedContext(mActivity))
+                .inflate(R.layout.dialog_bootstrap_progress, null);
             mMessageView = view.findViewById(R.id.bootstrap_progress_message);
             mProgressIndicator = view.findViewById(R.id.bootstrap_progress_indicator);
             if (mMessage != null) mMessageView.setText(mMessage);
             mProgressIndicator.setMax(mMax);
             mProgressIndicator.setIndeterminate(mIndeterminate);
             mProgressIndicator.setProgress(mProgress);
-            mDialog = new MaterialAlertDialogBuilder(mActivity)
+            // The layout's ?attr/colorPrimary already resolves to the accent
+            // for preset colors; set it explicitly too so a custom (non-preset)
+            // accent colors the bar as well.
+            mProgressIndicator.setIndicatorColor(NewTermuxTheme.getAccentColor(mActivity));
+            mDialog = builder
                 .setView(view)
                 .setCancelable(false)
                 .create();

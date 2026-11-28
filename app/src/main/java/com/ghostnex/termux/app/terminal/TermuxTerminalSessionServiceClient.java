@@ -22,6 +22,15 @@ public class TermuxTerminalSessionServiceClient extends TermuxTerminalSessionCli
     }
 
     @Override
+    public void onTextChanged(@NonNull TerminalSession changedSession) {
+        // No activity is bound, but an overlay mini-terminal may have
+        // outlived it: keep its screen redrawing while the foreground
+        // service keeps the process alive. (Base implementation is a no-op.)
+        FloatingTerminalWindow overlay = FloatingTerminalWindow.getOverlayWindow();
+        if (overlay != null) overlay.notifySessionUpdate(changedSession);
+    }
+
+    @Override
     public void setTerminalShellPid(@NonNull TerminalSession terminalSession, int pid) {
         TermuxSession termuxSession = mService.getTermuxSessionForTerminalSession(terminalSession);
         if (termuxSession != null)

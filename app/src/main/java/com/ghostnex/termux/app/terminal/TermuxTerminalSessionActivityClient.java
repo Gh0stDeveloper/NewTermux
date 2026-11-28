@@ -19,6 +19,7 @@ import androidx.annotation.Nullable;
 import com.ghostnex.termux.BuildConfig;
 import com.ghostnex.termux.R;
 import com.ghostnex.features.NewTermuxSettings;
+import com.termux.shared.interact.GhostNexDialogs;
 import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.shared.termux.interact.TextInputDialogUtils;
@@ -118,6 +119,12 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     @Override
     public void onTextChanged(@NonNull TerminalSession changedSession) {
+        // The overlay mini-terminal floats outside the activity window, so it
+        // must keep redrawing while the app is in the background — before the
+        // !isVisible() early-return below, which only gates the main view.
+        FloatingTerminalWindow overlay = FloatingTerminalWindow.getOverlayWindow();
+        if (overlay != null) overlay.notifySessionUpdate(changedSession);
+
         if (!mActivity.isVisible()) return;
 
         if (mActivity.getCurrentSession() == changedSession) mActivity.getTerminalView().onScreenUpdated();
@@ -370,8 +377,11 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         if (service == null) return;
 
         if (service.getTermuxSessionsSize() >= MAX_SESSIONS) {
-            new AlertDialog.Builder(mActivity).setTitle(R.string.title_max_terminals_reached).setMessage(R.string.msg_max_terminals_reached)
+            AlertDialog maxTerminalsDialog = GhostNexDialogs.alertBuilder(mActivity).setTitle(R.string.title_max_terminals_reached).setMessage(R.string.msg_max_terminals_reached)
                 .setPositiveButton(android.R.string.ok, null).show();
+            // A custom (non-preset) accent has no static overlay: tint the
+            // button with the exact color now that it exists.
+            GhostNexDialogs.tintButtons(maxTerminalsDialog, mActivity);
         } else {
             TerminalSession currentSession = mActivity.getCurrentSession();
 
