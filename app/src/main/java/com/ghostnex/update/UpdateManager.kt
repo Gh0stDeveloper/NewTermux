@@ -12,6 +12,7 @@ import android.util.Log
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.ghostnex.termux.BuildConfig
+import com.ghostnex.termux.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
@@ -279,12 +280,12 @@ object UpdateManager {
     fun downloadAndInstall(activity: Activity, info: UpdateInfo) {
         val url = info.apkUrl
         if (url == null) {
-            Toast.makeText(activity, "No download for this build in that release — opening the release page", Toast.LENGTH_LONG).show()
+            Toast.makeText(activity, activity.getString(R.string.update_no_download), Toast.LENGTH_LONG).show()
             openReleasePage(activity, info.pageUrl)
             return
         }
         if (!canInstallPackages(activity)) {
-            Toast.makeText(activity, "Allow GhostNex Termux to install apps, then tap Update again", Toast.LENGTH_LONG).show()
+            Toast.makeText(activity, activity.getString(R.string.update_allow_install), Toast.LENGTH_LONG).show()
             requestInstallPermission(activity)
             return
         }
@@ -295,7 +296,7 @@ object UpdateManager {
         val apk = File(dir, info.apkName ?: "GhostNex Termux-update.apk")
         _download.value = DownloadState.Downloading(info, 0L, info.apkSize, 0L)
         Thread {
-            val error = fetch(info, url, apk)
+            val error = fetch(activity, info, url, apk)
             main.post {
                 when {
                     interrupt.get() -> { apk.delete(); _download.value = DownloadState.Idle }
@@ -307,14 +308,14 @@ object UpdateManager {
     }
 
     /** Returns null on success, else a short reason for the failed card. */
-    private fun fetch(info: UpdateInfo, url: String, dest: File): String? {
+    private fun fetch(ctx: Context, info: UpdateInfo, url: String, dest: File): String? {
         try {
             val c = URL(url).openConnection() as HttpURLConnection
             try {
                 c.connectTimeout = 15000
                 c.readTimeout = 30000
                 c.setRequestProperty("User-Agent", "GhostNex Termux/${BuildConfig.VERSION_NAME}")
-                if (c.responseCode != 200) return "The server answered HTTP ${c.responseCode}."
+                if (c.responseCode != 200) return ctx.getString(R.string.update_error_http, c.responseCode)
                 // getContentLengthLong() is API 24+; minSdk is 21
                 val total = c.getHeaderField("Content-Length")?.toLongOrNull()?.takeIf { it > 0 } ?: info.apkSize
                 val digest = MessageDigest.getInstance("SHA-256")
@@ -326,7 +327,7 @@ object UpdateManager {
                     dest.outputStream().use { out ->
                         val buf = ByteArray(64 * 1024)
                         while (true) {
-                            if (interrupt.get()) return "Cancelled."
+                            if (interrupt.get()) return ctx.getString(R.string.update_error_cancelled)
                             val n = input.read(buf)
                             if (n < 0) break
                             out.write(buf, 0, n)
@@ -344,11 +345,11 @@ object UpdateManager {
                         }
                     }
                 }
-                if (info.apkSize > 0 && bytes != info.apkSize) return "The download was incomplete ($bytes of ${info.apkSize} bytes)."
+                if (info.apkSize > 0 && bytes != info.apkSize) return ctx.getString(R.string.update_error_incomplete, bytes, info.apkSize)
                 val sha = digest.digest().joinToString("") { "%02x".format(it) }
                 if (info.apkSha256 != null && sha != info.apkSha256) {
                     Log.w(TAG, "sha256 $sha, release says ${info.apkSha256}")
-                    return "The downloaded file did not match the release checksum."
+                    return ctx.getString(R.string.update_error_checksum)
                 }
                 Log.i(TAG, "downloaded ${info.apkName} ($bytes bytes, sha256 $sha)")
                 return null
@@ -357,7 +358,7 @@ object UpdateManager {
             }
         } catch (e: Exception) {
             Log.w(TAG, "download failed: $e")
-            return "The download did not finish. Check the connection and try again."
+            return ctx.getString(R.string.update_error_failed)
         }
     }
 
@@ -372,7 +373,7 @@ object UpdateManager {
         } catch (e: Exception) {
             Log.w(TAG, "installer failed: $e")
             _download.value = DownloadState.Idle
-            Toast.makeText(activity, "Could not open the installer", Toast.LENGTH_LONG).show()
+            Toast.makeText(activity, activity.getString(R.string.update_installer_failed), Toast.LENGTH_LONG).show()
             openReleasePage(activity, RELEASES_PAGE)
         }
     }

@@ -1,8 +1,6 @@
 package com.ghostnex.termux.app;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.app.ProgressDialog;
 import android.content.Context;
 import android.os.Build;
 import android.os.Environment;
@@ -12,6 +10,7 @@ import android.view.WindowManager;
 
 import com.ghostnex.termux.BuildConfig;
 import com.ghostnex.termux.R;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.termux.crash.TermuxCrashUtils;
 import com.termux.shared.termux.file.TermuxFileUtils;
@@ -257,9 +256,8 @@ public final class TermuxInstaller {
             Logger.logInfo(LOG_TAG, "The termux prefix directory \"" + TERMUX_PREFIX_DIR_PATH + "\" exists but is not a complete GhostNex bootstrap install (old embedded install or interrupted install). It will be replaced.");
         }
 
-        final ProgressDialog progress = new ProgressDialog(activity);
+        final GhostNexBootstrapProgressDialog progress = new GhostNexBootstrapProgressDialog(activity);
         progress.setMessage(activity.getString(R.string.bootstrap_installer_body));
-        progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
         progress.setIndeterminate(false);
         progress.setMax(100);
         progress.setProgress(0);
@@ -489,7 +487,7 @@ public final class TermuxInstaller {
 
         activity.runOnUiThread(() -> {
             try {
-                new AlertDialog.Builder(activity).setTitle(R.string.bootstrap_error_title).setMessage(R.string.bootstrap_error_body)
+                new MaterialAlertDialogBuilder(activity).setTitle(R.string.bootstrap_error_title).setMessage(R.string.bootstrap_error_body)
                     .setNegativeButton(R.string.bootstrap_error_abort, (dialog, which) -> {
                         dialog.dismiss();
                         activity.finish();
@@ -821,7 +819,7 @@ public final class TermuxInstaller {
      * Returns the downloaded file, or {@code null} after showing an error dialog
      * (with retry) if the download or the verification failed.
      */
-    private static File downloadBootstrapZip(Activity activity, ProgressDialog progress, Runnable whenDone,
+    private static File downloadBootstrapZip(Activity activity, GhostNexBootstrapProgressDialog progress, Runnable whenDone,
                                              String url, String expectedChecksum, String arch) {
         File tempFile = new File(activity.getCacheDir(), "bootstrap-" + arch + ".zip");
         if (tempFile.exists()) tempFile.delete();
@@ -897,7 +895,7 @@ public final class TermuxInstaller {
         return sb.toString();
     }
 
-    private static void setProgressDeterminate(final Activity activity, final ProgressDialog progress, final int percent) {
+    private static void setProgressDeterminate(final Activity activity, final GhostNexBootstrapProgressDialog progress, final int percent) {
         activity.runOnUiThread(() -> {
             try {
                 progress.setIndeterminate(false);
@@ -908,7 +906,7 @@ public final class TermuxInstaller {
         });
     }
 
-    private static void setProgressIndeterminate(final Activity activity, final ProgressDialog progress, final boolean indeterminate) {
+    private static void setProgressIndeterminate(final Activity activity, final GhostNexBootstrapProgressDialog progress, final boolean indeterminate) {
         activity.runOnUiThread(() -> {
             try {
                 progress.setIndeterminate(indeterminate);

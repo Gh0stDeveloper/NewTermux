@@ -19,6 +19,10 @@
         <item name="android:navigationBarColor">@color/nt_tab_bg</item>
         <item name="android:windowBackground">@color/nt_background</item>
 
+        <!-- Material You 3 alert dialogs (violet on dark surface, 28dp corners) -->
+        <item name="materialAlertDialogTheme">@style/GhostNexDialogTheme</item>
+        <item name="alertDialogTheme">@style/GhostNexDialogTheme</item>
+
         <!-- Critical Termux Attributes to prevent InflateException -->
         <item name="android:windowActionModeOverlay">true</item>
 
@@ -33,6 +37,15 @@
         <item name="extraKeysButtonActiveTextColor">@color/nt_primary</item>
         <item name="extraKeysButtonBackgroundColor">@color/nt_terminal_bg</item>
         <item name="extraKeysButtonActiveBackgroundColor">@color/nt_surface_variant</item>
+    </style>
+
+    <!-- GhostNex alert dialogs: Material You 3, violet on dark surface, 28dp corners -->
+    <style name="GhostNexDialogTheme" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorPrimary">@color/nt_primary</item>
+        <item name="colorOnPrimary">@color/nt_on_primary</item>
+        <item name="colorSurface">@color/nt_surface</item>
+        <item name="colorOnSurface">@color/nt_on_surface</item>
+        <item name="dialogCornerRadius">28dp</item>
     </style>
 
     <!-- Floating Action Button -->

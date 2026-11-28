@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Strings for the Compose screens (GhostNex v2 migration).
+  Extracted from hardcoded literals in the Compose activities / update UI.
+  English source text; translations live in values-<lang>/ (not yet created).
+-->
+<resources>
+
+    <!-- PackageManagerActivity -->
+    <string name="pkgmgr_title">Package Manager</string>
+    <string name="pkgmgr_back">Back</string>
+    <string name="pkgmgr_tab_installed">Installed (%1$s)</string>
+    <string name="pkgmgr_tab_available">Available (%1$s)</string>
+    <string name="pkgmgr_search_packages">Search packages</string>
+    <string name="pkgmgr_loading">Loading…</string>
+    <string name="pkgmgr_no_packages">No packages found.</string>
+    <string name="pkgmgr_no_results_for">No results for \"%1$s\".</string>
+    <string name="pkgmgr_package_count">%1$d package%2$s</string>
+    <string name="pkgmgr_version_prefix">v%1$s</string>
+    <string name="pkgmgr_installed_label">installed</string>
+    <string name="pkgmgr_installed_repo">Installed · Termux repo</string>
+    <string name="pkgmgr_termux_repo">Termux repo</string>
+    <string name="pkgmgr_installed">Installed</string>
+    <string name="pkgmgr_install">Install</string>
+    <string name="pkgmgr_detail_version">Version: %1$s\n\n</string>
+    <string name="pkgmgr_detail_repository">Repository: Termux Package Repository\npkg.termux.dev\n\n</string>
+    <string name="pkgmgr_detail_command_install">Command: pkg install %1$s</string>
+    <string name="pkgmgr_detail_command_uninstall">Command: pkg uninstall %1$s</string>
+    <string name="pkgmgr_uninstall">Uninstall</string>
+    <string name="pkgmgr_reinstall">Reinstall</string>
+    <string name="pkgmgr_close">Close</string>
+    <string name="pkgmgr_cancel">Cancel</string>
+    <string name="pkgmgr_uninstall_title">Uninstall %1$s?</string>
+    <string name="pkgmgr_uninstall_message">This will remove the package from your Termux environment.</string>
+
+    <!-- SshManagerActivity -->
+    <string name="ssh_title">SSH Manager</string>
+    <string name="ssh_back">Back</string>
+    <string name="ssh_add_profile">Add profile</string>
+    <string name="ssh_empty">No SSH profiles yet.\nTap + to add one.</string>
+    <string name="ssh_connect_title">Connect to %1$s</string>
+    <string name="ssh_tunnel_label">Tunnel: %1$s</string>
+    <string name="ssh_connect">Connect</string>
+    <string name="ssh_cancel">Cancel</string>
+    <string name="ssh_delete_title">Delete Profile</string>
+    <string name="ssh_delete_message">Delete \"%1$s\"?</string>
+    <string name="ssh_delete">Delete</string>
+    <string name="ssh_edit">Edit</string>
+    <string name="ssh_edit_profile">Edit Profile</string>
+    <string name="ssh_add_ssh_profile">Add SSH Profile</string>
+    <string name="ssh_nickname">Nickname</string>
+    <string name="ssh_host">Host</string>
+    <string name="ssh_port">Port</string>
+    <string name="ssh_username">Username</string>
+    <string name="ssh_private_key_path">Private key path (blank = password)</string>
+    <string name="ssh_port_forwarding">Port forwarding</string>
+    <string name="ssh_local_forward">Local (-L)</string>
+    <string name="ssh_remote_forward">Remote (-R)</string>
+    <string name="ssh_local_port">Local port</string>
+    <string name="ssh_remote_host">Remote host</string>
+    <string name="ssh_remote_port">Remote port</string>
+    <string name="ssh_save">Save</string>
+    <string name="ssh_required_error">Nickname, host, and username are required</string>
+
+    <!-- FileManagerActivity -->
+    <string name="filemgr_title">File Manager</string>
+    <string name="filemgr_up">Up</string>
+    <string name="filemgr_more">More</string>
+    <string name="filemgr_new_file">New File</string>
+    <string name="filemgr_new_folder">New Folder</string>
+    <string name="filemgr_empty_folder">Empty folder</string>
+    <string name="filemgr_too_large">File too large to edit in-app</string>
+    <string name="filemgr_saved">Saved</string>
+    <string name="filemgr_save_failed">Save failed: %1$s</string>
+    <string name="filemgr_deleted">Deleted</string>
+    <string name="filemgr_delete_failed">Delete failed</string>
+    <string name="filemgr_file_exists">File already exists</string>
+    <string name="filemgr_error">Error: %1$s</string>
+    <string name="filemgr_create_folder_failed">Could not create folder</string>
+    <string name="filemgr_action_edit">Edit</string>
+    <string name="filemgr_action_share">Share</string>
+    <string name="filemgr_action_copy_path">Copy path</string>
+    <string name="filemgr_action_delete">Delete</string>
+    <string name="filemgr_delete_title">Delete</string>
+    <string name="filemgr_delete_message">Delete \"%1$s\"?</string>
+    <string name="filemgr_cancel">Cancel</string>
+    <string name="filemgr_new_file_hint">filename.txt</string>
+    <string name="filemgr_new_folder_hint">folder-name</string>
+    <string name="filemgr_folder">Folder</string>
+    <string name="filemgr_save">Save</string>
+    <string name="filemgr_create">Create</string>
+    <string name="filemgr_share_title">Share %1$s</string>
+    <string name="filemgr_share_unavailable">Share unavailable, path copied</string>
+    <string name="filemgr_path_copied">Path copied</string>
+
+    <!-- ThemePickerActivity -->
+    <string name="theme_title">Themes &amp; Colors</string>
+    <string name="theme_back">Back</string>
+    <string name="theme_more">More</string>
+    <string name="theme_custom_theme_menu">Custom Theme</string>
+    <string name="theme_section_layout">Layout</string>
+    <string name="theme_section_terminal_theme">Terminal Theme</string>
+    <string name="theme_section_accent_color">Accent Color</string>
+    <string name="theme_portrait">Portrait</string>
+    <string name="theme_landscape">Landscape</string>
+    <string name="theme_layout_standard">Standard</string>
+    <string name="theme_layout_status_line">Status line</string>
+    <string name="theme_layout_dual_screen">Dual screen</string>
+    <string name="theme_status_line_desc">Status line: one line at the bottom with session tabs and the toolbar buttons, instead of the toolbar and session previews on top.</string>
+    <string name="theme_dual_screen_desc"> Dual screen: only the terminal on this screen; sessions, commands, keys and a scroll pad on the second screen.</string>
+    <string name="theme_custom_accent">Custom…</string>
+    <string name="theme_custom_scope_title">Custom Theme Scope</string>
+    <string name="theme_scope_core3">Core 3  (Background, Foreground, Cursor)</string>
+    <string name="theme_scope_all18">All 18 terminal colors</string>
+    <string name="theme_cancel">Cancel</string>
+    <string name="theme_custom_theme_title">Custom Theme</string>
+    <string name="theme_apply">Apply</string>
+    <string name="theme_color_background">Background</string>
+    <string name="theme_color_foreground">Foreground</string>
+    <string name="theme_color_cursor">Cursor</string>
+    <string name="theme_color_0">Color 0 (Black)</string>
+    <string name="theme_color_1">Color 1 (Red)</string>
+    <string name="theme_color_2">Color 2 (Green)</string>
+    <string name="theme_color_3">Color 3 (Yellow)</string>
+    <string name="theme_color_4">Color 4 (Blue)</string>
+    <string name="theme_color_5">Color 5 (Magenta)</string>
+    <string name="theme_color_6">Color 6 (Cyan)</string>
+    <string name="theme_color_7">Color 7 (White)</string>
+    <string name="theme_color_8">Color 8 (Bright Black)</string>
+    <string name="theme_color_9">Color 9 (Bright Red)</string>
+    <string name="theme_color_10">Color 10 (Bright Green)</string>
+    <string name="theme_color_11">Color 11 (Bright Yellow)</string>
+    <string name="theme_color_12">Color 12 (Bright Blue)</string>
+    <string name="theme_color_13">Color 13 (Bright Magenta)</string>
+    <string name="theme_color_14">Color 14 (Bright Cyan)</string>
+    <string name="theme_color_15">Color 15 (Bright White)</string>
+
+    <!-- UpdateUi / UpdateManager -->
+    <string name="update_pill_title">Update available</string>
+    <string name="update_pill_version">v%1$s</string>
+    <string name="update_pill_version_with_size">v%1$s · %2$s</string>
+    <string name="update_dismiss">Dismiss</string>
+    <string name="update_view">View</string>
+    <string name="update_whats_new">What\'s new in v%1$s</string>
+    <string name="update_prerelease_suffix"> (prerelease)</string>
+    <string name="update_version_transition">v%1$s → v%2$s</string>
+    <string name="update_highlights_header">HIGHLIGHTS</string>
+    <string name="update_default_notes">Bug fixes and improvements.</string>
+    <string name="update_install_warning">Installing closes GhostNex Termux: running commands stop. Your files, settings and tab layout are kept.</string>
+    <string name="update_skip_version">Skip this version</string>
+    <string name="update_full_notes">Full notes ↗</string>
+    <string name="update_later">Later</string>
+    <string name="update_update_now">Update now</string>
+    <string name="update_updating_to">Updating to v%1$s</string>
+    <string name="update_downloading">Downloading the update…</string>
+    <string name="update_zero_mb">0 MB</string>
+    <string name="update_download_of"> of %1$s</string>
+    <string name="update_download_speed"> · %1$s/s</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_failed_title">Update to v%1$s failed</string>
+    <string name="update_release_page">Release page</string>
+    <string name="update_retry">Retry</string>
+    <string name="update_no_download">No download for this build in that release — opening the release page</string>
+    <string name="update_allow_install">Allow GhostNex Termux to install apps, then tap Update again</string>
+    <string name="update_installer_failed">Could not open the installer</string>
+    <string name="update_error_http">The server answered HTTP %1$d.</string>
+    <string name="update_error_cancelled">Cancelled.</string>
+    <string name="update_error_incomplete">The download was incomplete (%1$d of %2$d bytes).</string>
+    <string name="update_error_checksum">The downloaded file did not match the release checksum.</string>
+    <string name="update_error_failed">The download did not finish. Check the connection and try again.</string>
+
+</resources>

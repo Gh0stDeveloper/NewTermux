@@ -1,17 +1,17 @@
 package com.termux.shared.interact;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
-import android.graphics.Color;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.widget.Button;
 import android.widget.TextView;
 
+import androidx.appcompat.app.AlertDialog;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.shared.R;
-import com.termux.shared.logger.Logger;
 
 public class MessageDialogUtils {
 
@@ -51,7 +51,10 @@ public class MessageDialogUtils {
                                    final DialogInterface.OnClickListener onNegativeButton,
                                    final DialogInterface.OnDismissListener onDismiss) {
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(context, androidx.appcompat.R.style.Theme_AppCompat_Light_Dialog);
+        // Material You 3 dialog: the activity's materialAlertDialogTheme supplies
+        // the dark surface and violet buttons, so no explicit theme or button
+        // colors are needed here.
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
 
         LayoutInflater inflater = (LayoutInflater) context.getSystemService( Context.LAYOUT_INFLATER_SERVICE );
         View view = inflater.inflate(R.layout.dialog_show_message, null);
@@ -79,17 +82,26 @@ public class MessageDialogUtils {
 
         AlertDialog dialog = builder.create();
 
-        dialog.setOnShowListener(dialogInterface -> {
-            Logger.logError("dialog");
-            Button button = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            if (button != null)
-                button.setTextColor(Color.BLACK);
-            button = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
-            if (button != null)
-                button.setTextColor(Color.BLACK);
-        });
+        // Resolve the message/link colors from the dialog theme so the text
+        // stays legible on the dark dialog surface (the old layout used
+        // near-black text meant for a light dialog).
+        TextView messageView = view != null ? view.findViewById(R.id.dialog_message) : null;
+        if (messageView != null) {
+            int colorOnSurface = resolveThemeColor(dialog.getContext(), com.google.android.material.R.attr.colorOnSurface, 0xFFE1E1E1);
+            int colorPrimary = resolveThemeColor(dialog.getContext(), com.google.android.material.R.attr.colorPrimary, 0xFFBB86FC);
+            messageView.setTextColor(colorOnSurface);
+            messageView.setLinkTextColor(colorPrimary);
+        }
 
         dialog.show();
+    }
+
+    /** Resolves a color attribute from the given context's theme, or {@code fallback}. */
+    private static int resolveThemeColor(Context context, int attr, int fallback) {
+        TypedValue typedValue = new TypedValue();
+        if (context.getTheme().resolveAttribute(attr, typedValue, true))
+            return typedValue.data;
+        return fallback;
     }
 
     public static void exitAppWithErrorMessage(Context context, String titleText, String messageText) {

@@ -19,6 +19,10 @@
         <item name="android:navigationBarColor">@color/nt_tab_bg</item>
         <item name="android:windowBackground">@color/nt_background</item>
 
+        <!-- Material You 3 alert dialogs (violet on dark surface, 28dp corners) -->
+        <item name="materialAlertDialogTheme">@style/GhostNexDialogTheme</item>
+        <item name="alertDialogTheme">@style/GhostNexDialogTheme</item>
+
         <!-- Critical Termux Attributes to prevent InflateException -->
         <item name="android:windowActionModeOverlay">true</item>
 
