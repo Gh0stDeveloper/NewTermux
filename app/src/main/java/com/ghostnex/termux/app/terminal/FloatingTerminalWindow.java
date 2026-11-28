@@ -24,7 +24,7 @@ import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.shared.view.KeyboardUtils;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
-import com.termux.terminal.TermuxUrlUtils;
+import com.termux.shared.termux.data.TermuxUrlUtils;
 import com.termux.view.TerminalView;
 import com.termux.view.TerminalViewClient;
 
