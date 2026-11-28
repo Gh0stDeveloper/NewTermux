@@ -1,0 +1,426 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!DOCTYPE resources [
+    <!ENTITY TERMUX_PACKAGE_NAME "com.ghostnex.termux">
+    <!ENTITY TERMUX_APP_NAME "GhostNex Termux">
+    <!ENTITY TERMUX_API_APP_NAME "GhostNex Termux:API">
+    <!ENTITY TERMUX_BOOT_APP_NAME "GhostNex Termux:Boot">
+    <!ENTITY TERMUX_FLOAT_APP_NAME "GhostNex Termux:Float">
+    <!ENTITY TERMUX_STYLING_APP_NAME "GhostNex Termux:Styling">
+    <!ENTITY TERMUX_TASKER_APP_NAME "GhostNex Termux:Tasker">
+    <!ENTITY TERMUX_WIDGET_APP_NAME "GhostNex Termux:Widget">
+    ]>
+
+<resources>
+
+    <string name="application_name">&TERMUX_APP_NAME;</string>
+    <string name="shared_user_label">Usuario de &TERMUX_APP_NAME;</string>
+
+
+
+    <!-- Termux RUN_COMMAND permission -->
+    <string name="permission_run_command_label">Ejecutar comandos en el entorno de &TERMUX_APP_NAME;</string>
+    <string name="permission_run_command_description">ejecutar comandos arbitrarios en el entorno de &TERMUX_APP_NAME;
+        y acceder a archivos</string>
+
+
+
+    <!-- Termux Bootstrap Packages Installation -->
+    <string name="bootstrap_installer_body">Instalando los paquetes bootstrap…</string>
+    <string name="bootstrap_error_title">No se pudo instalar el bootstrap</string>
+    <string name="bootstrap_error_body">&TERMUX_APP_NAME; no pudo instalar los paquetes bootstrap.</string>
+    <string name="bootstrap_error_abort">Abortar</string>
+    <string name="bootstrap_error_try_again">Reintentar</string>
+    <string name="bootstrap_error_not_primary_user_message">&TERMUX_APP_NAME; solo se puede ejecutar como usuario principal.
+        \nLos binarios bootstrap compilados para &TERMUX_APP_NAME; tienen la ruta $PREFIX fija y no se pueden instalar
+        en ninguna otra ruta que no sea:\n%1$s.</string>
+    <string name="bootstrap_error_installed_on_portable_sd">&TERMUX_APP_NAME; no se puede instalar en
+        la tarjeta SD portátil/externa/extraíble de tu dispositivo.
+        \nLos binarios bootstrap compilados para &TERMUX_APP_NAME; tienen la ruta $PREFIX fija y no se pueden instalar
+        en ninguna otra ruta que no sea:\n%1$s.</string>
+
+
+
+    <!-- Terminal Sidebar and Shortcuts -->
+    <string name="action_new_session">Nueva sesión</string>
+    <string name="action_new_session_failsafe">A prueba de fallos</string>
+    <string name="title_max_terminals_reached">Máximo de terminales alcanzado</string>
+    <string name="msg_max_terminals_reached">Cierra las existentes antes de crear una nueva.</string>
+
+    <string name="title_rename_session">Establecer nombre de sesión</string>
+    <string name="action_rename_session_confirm">Establecer</string>
+    <string name="title_create_named_session">Nueva sesión con nombre</string>
+    <string name="action_create_named_session_confirm">Crear</string>
+
+    <string name="action_toggle_soft_keyboard">Teclado</string>
+
+    <string name="msg_enabling_terminal_toolbar">Activando la barra de herramientas de la terminal</string>
+    <string name="msg_disabling_terminal_toolbar">Desactivando la barra de herramientas de la terminal</string>
+
+
+
+    <!-- Terminal Popup -->
+    <string name="action_select_url">Seleccionar URL</string>
+    <string name="title_select_url_dialog">Toca una URL para copiarla o mantenla presionada para abrirla</string>
+    <string name="title_select_url_none_found">No se encontró ninguna URL en la terminal.</string>
+    <string name="msg_select_url_copied_to_clipboard">URL copiada al portapapeles</string>
+
+    <string name="action_share_transcript">Compartir transcripción</string>
+    <string name="title_share_transcript">Transcripción de la terminal</string>
+    <string name="title_share_transcript_with">Enviar transcripción a:</string>
+
+    <string name="action_share_selected_text">Compartir texto seleccionado</string>
+    <string name="title_share_selected_text">Texto de la terminal</string>
+    <string name="title_share_selected_text_with">Enviar texto seleccionado a:</string>
+
+    <string name="action_autofill_username">Autocompletar nombre de usuario</string>
+    <string name="action_autofill_password">Autocompletar contraseña</string>
+
+    <string name="action_reset_terminal">Restablecer</string>
+    <string name="msg_terminal_reset">Terminal restablecida</string>
+
+    <string name="action_kill_process">Terminar proceso (%d)</string>
+    <string name="title_confirm_kill_process">¿Realmente quieres terminar esta sesión?</string>
+
+    <string name="action_style_terminal">Estilo</string>
+    <string name="action_toggle_keep_screen_on">Mantener pantalla encendida</string>
+    <string name="action_open_help">Ayuda</string>
+    <string name="action_open_settings">Ajustes</string>
+
+    <string name="action_report_issue">Reportar un problema</string>
+    <string name="msg_generating_report">Generando informe</string>
+    <string name="msg_add_termux_debug_info">¿Agregar información de depuración de Termux al informe?</string>
+
+    <string name="error_styling_not_installed">La app del complemento &TERMUX_STYLING_APP_NAME; no está instalada.</string>
+    <string name="action_styling_install">Instalar</string>
+
+
+
+    <!-- Termux Notifications -->
+    <string name="notification_action_exit">Salir</string>
+    <string name="notification_action_wake_lock">Adquirir wakelock</string>
+    <string name="notification_action_wake_unlock">Liberar wakelock</string>
+
+
+
+    <!-- TermuxService -->
+    <string name="error_display_over_other_apps_permission_not_granted_to_start_terminal">&TERMUX_APP_NAME; necesita
+        el permiso \"Mostrar sobre otras apps\" para iniciar sesiones de terminal desde el segundo plano en Android 10 o superior.
+        Concédelo en Ajustes -> Apps -> &TERMUX_APP_NAME; -> Avanzado</string>
+    <string name="error_termux_service_invalid_execution_command_runner">Ejecutor de comandos de ejecución no válido para TermuxService: `%1$s`</string>
+    <string name="error_termux_service_unsupported_execution_command_runner">Ejecutor de comandos de ejecución no compatible con TermuxService: `%1$s`</string>
+    <string name="error_termux_service_unsupported_execution_command_shell_create_mode">Modo de creación de shell de comando de ejecución no compatible con TermuxService: `%1$s`</string>
+    <string name="error_termux_service_execution_command_shell_name_unset">Nombre de shell no establecido, pero se pasó el modo de creación de shell `%1$s`</string>
+
+
+
+    <!-- Termux RunCommandService -->
+    <string name="error_run_command_service_invalid_intent_action">Acción de intent no válida para RunCommandService: `%1$s`</string>
+    <string name="error_run_command_service_invalid_execution_command_runner">Ejecutor de comandos de ejecución no válido para RunCommandService: `%1$s`</string>
+    <string name="error_run_command_service_mandatory_extra_missing">Falta un extra obligatorio para RunCommandService: \"%1$s\"</string>
+    <string name="error_run_command_service_api_help">Visita %1$s para más información sobre el uso del intent RUN_COMMAND.</string>
+
+
+
+    <!-- Termux File Receiver -->
+    <string name="title_file_received">Guardar archivo en ~/downloads/</string>
+    <string name="action_file_received_edit">Editar</string>
+    <string name="action_file_received_open_directory">Abrir directorio</string>
+
+
+
+    <!-- Miscellaneous -->
+    <string name="error_termux_service_start_failed_general">No se pudo iniciar TermuxService. Revisa logcat para ver el mensaje de la excepción.</string>
+    <string name="error_termux_service_start_failed_bg">No se pudo iniciar TermuxService mientras la app estaba en segundo plano debido a las restricciones de Android.</string>
+
+
+
+    <!-- Termux Settings -->
+    <string name="title_activity_termux_settings">Ajustes de &TERMUX_APP_NAME;</string>
+
+    <!-- Termux App Preferences -->
+    <string name="termux_preferences_title">&TERMUX_APP_NAME;</string>
+    <string name="termux_preferences_summary">Preferencias de la app &TERMUX_APP_NAME;</string>
+
+        <!-- Debugging Preferences -->
+        <string name="termux_debugging_preferences_title">Depuración</string>
+        <string name="termux_debugging_preferences_summary">Preferencias de depuración</string>
+
+            <!-- Logging Category -->
+            <string name="termux_logging_header">Registro</string>
+
+                <!-- Log Level -->
+                <string name="termux_log_level_title">Nivel de registro</string>
+
+                <!-- Terminal View Key Logging -->
+                <string name="termux_terminal_view_key_logging_enabled_title">Registro de teclas de la vista de terminal</string>
+                <string name="termux_terminal_view_key_logging_enabled_off">Los registros no tendrán entradas de las teclas de la vista de terminal. (Predeterminado)</string>
+                <string name="termux_terminal_view_key_logging_enabled_on">Los registros de logcat tendrán entradas de las teclas de la vista de terminal.
+                    Son muy detallados y deben desactivarse en circunstancias normales o causarán problemas de rendimiento.</string>
+
+                <!-- Plugin Error Notifications -->
+                <string name="termux_plugin_error_notifications_enabled_title">Notificaciones de errores de complementos</string>
+                <string name="termux_plugin_error_notifications_enabled_off">Desactivar los avisos y las notificaciones de errores de complementos.</string>
+                <string name="termux_plugin_error_notifications_enabled_on">Mostrar avisos y notificaciones de errores de complementos. (Predeterminado)</string>
+
+                <!-- Crash Report Notifications -->
+                <string name="termux_crash_report_notifications_enabled_title">Notificaciones de informes de fallos</string>
+                <string name="termux_crash_report_notifications_enabled_off">Desactivar las notificaciones de informes de fallos.</string>
+                <string name="termux_crash_report_notifications_enabled_on">Mostrar notificaciones de informes de fallos. (Predeterminado)</string>
+
+
+        <!-- Terminal IO Preferences -->
+        <string name="termux_terminal_io_preferences_title">E/S de terminal</string>
+        <string name="termux_terminal_io_preferences_summary">Preferencias de E/S de terminal</string>
+
+            <!-- Keyboard Category -->
+            <string name="termux_keyboard_header">Teclado</string>
+
+                <!-- Soft Keyboard -->
+                <string name="termux_soft_keyboard_enabled_title">Teclado en pantalla activado</string>
+                <string name="termux_soft_keyboard_enabled_off">El teclado en pantalla se desactivará.</string>
+                <string name="termux_soft_keyboard_enabled_on">El teclado en pantalla se activará. (Predeterminado)</string>
+
+                <!-- Soft Keyboard Only If No Hardware-->
+                <string name="termux_soft_keyboard_enabled_only_if_no_hardware_title">Teclado en pantalla solo si no hay hardware</string>
+                <string name="termux_soft_keyboard_enabled_only_if_no_hardware_off">El teclado en pantalla se activará incluso si
+                    hay un teclado físico conectado. (Predeterminado)</string>
+                <string name="termux_soft_keyboard_enabled_only_if_no_hardware_on">El teclado en pantalla se activará solo si
+                    no hay un teclado físico conectado.</string>
+
+
+        <!-- Terminal View Preferences -->
+        <string name="termux_terminal_view_preferences_title">Vista de terminal</string>
+        <string name="termux_terminal_view_preferences_summary">Preferencias de la vista de terminal</string>
+
+            <!-- View Category -->
+            <string name="termux_terminal_view_view_header">Vista</string>
+
+                <!-- Terminal View Margin Adjustment -->
+                <string name="termux_terminal_view_terminal_margin_adjustment_title">Ajuste de márgenes de la terminal</string>
+                <string name="termux_terminal_view_terminal_margin_adjustment_off">El ajuste de márgenes de la terminal se desactivará.</string>
+                <string name="termux_terminal_view_terminal_margin_adjustment_on">El ajuste de márgenes de la terminal se activará.
+                    Debe activarse para intentar corregir el problema de que el teclado en pantalla cubra parte de las teclas adicionales o de la vista de terminal.
+                    Si provoca parpadeo de pantalla en tu dispositivo, desactívalo. (Predeterminado)</string>
+
+
+
+    <!-- Termux:API App Preferences -->
+    <string name="termux_api_preferences_title">&TERMUX_API_APP_NAME;</string>
+    <string name="termux_api_preferences_summary">Preferencias de la app &TERMUX_API_APP_NAME;</string>
+
+
+
+    <!-- Termux:Float App Preferences -->
+    <string name="termux_float_preferences_title">&TERMUX_FLOAT_APP_NAME;</string>
+    <string name="termux_float_preferences_summary">Preferencias de la app &TERMUX_FLOAT_APP_NAME;</string>
+
+
+
+    <!-- Termux:Tasker App Preferences -->
+    <string name="termux_tasker_preferences_title">&TERMUX_TASKER_APP_NAME;</string>
+    <string name="termux_tasker_preferences_summary">Preferencias de la app &TERMUX_TASKER_APP_NAME;</string>
+
+
+
+    <!-- Termux:Widget App Preferences -->
+    <string name="termux_widget_preferences_title">&TERMUX_WIDGET_APP_NAME;</string>
+    <string name="termux_widget_preferences_summary">Preferencias de la app &TERMUX_WIDGET_APP_NAME;</string>
+
+
+
+    <!-- About Preference -->
+    <string name="about_preference_title">Acerca de</string>
+
+    <!-- Donate Preference -->
+    <string name="donate_preference_title">Donar</string>
+
+    <!-- Keep alive in background / battery optimization -->
+    <string name="keep_alive_background_title">Mantener activa en segundo plano</string>
+    <string name="keep_alive_background_summary">Mantiene un wakelock en primer plano mientras hay sesiones en ejecución para que la app sobreviva cuando abras un juego. Desactívalo para ahorrar batería.</string>
+    <string name="battery_opt_prompt_title">Mantener GhostNex Termux en ejecución</string>
+    <string name="battery_opt_prompt_message">Para mantener activas tus sesiones de terminal mientras un juego está en primer plano, permite que GhostNex Termux ignore las optimizaciones de batería. Sin esto, Android aún podría cerrar la app en segundo plano.</string>
+    <string name="battery_opt_prompt_allow">Permitir</string>
+    <string name="battery_opt_prompt_later">Ahora no</string>
+
+    <!-- App language (Settings → Language) -->
+    <string name="language_title">Idioma</string>
+    <string name="language_system_default">Predeterminado del sistema</string>
+    <string name="language_english">English</string>
+    <string name="language_spanish">Español</string>
+
+    <!-- Floating window overlay permission -->
+    <string name="floating_window_permission_title">Ventana flotante sobre otras apps</string>
+    <string name="floating_window_permission_message">Para mantener visible la miniterminal mientras usas otras apps, permite que GhostNex Termux pueda \"Mostrar sobre otras apps\".\n\nEn la siguiente pantalla, activa el permiso y vuelve: la ventana flotante se abrirá desde el menú +.\n\nSin él, la ventana flotante solo funciona dentro de GhostNex Termux.</string>
+    <string name="floating_window_permission_open_settings">Abrir ajustes</string>
+    <string name="floating_window_permission_use_in_app">Usar ventana en la app</string>
+    <string name="floating_window_permission_cancel">Cancelar</string>
+
+    <!-- Settings (Jetpack Compose screens) -->
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_back">Atrás</string>
+    <string name="settings_updates_title">Actualizaciones</string>
+    <string name="settings_updates_summary">Versión %1$s · buscar nuevas versiones</string>
+    <string name="settings_appearance_title">Apariencia</string>
+    <string name="settings_appearance_summary">Color de acento, tema de la interfaz y diseño</string>
+    <string name="settings_package_manager_title">Gestor de paquetes</string>
+    <string name="settings_package_manager_summary">Explorar, buscar e instalar paquetes</string>
+    <string name="settings_ssh_manager_title">Gestor de SSH</string>
+    <string name="settings_ssh_manager_summary">Guarda y conéctate a varios servidores SSH</string>
+    <string name="settings_file_manager_title">Gestor de archivos</string>
+    <string name="settings_file_manager_summary">Explora, edita y gestiona los archivos de tu inicio de Termux</string>
+    <string name="settings_backup_title">Copia de seguridad y restauración</string>
+    <string name="settings_backup_summary">Crea una copia de seguridad o restaura tu entorno de Termux</string>
+    <string name="settings_features_title">Funciones</string>
+    <string name="settings_features_summary">Activa o desactiva las funciones de GhostNex Termux</string>
+    <string name="settings_text_expansion_title">Expansión de texto</string>
+    <string name="settings_text_expansion_summary">Expande automáticamente activadores cortos a comandos completos</string>
+    <string name="settings_termux_title">Termux</string>
+    <string name="settings_termux_summary">Opciones de terminal, teclado y depuración</string>
+    <string name="settings_plugin_api_summary">Ajustes del complemento de API</string>
+    <string name="settings_plugin_float_summary">Ajustes del complemento de ventana flotante</string>
+    <string name="settings_plugin_tasker_summary">Ajustes del complemento de Tasker</string>
+    <string name="settings_plugin_widget_summary">Ajustes del complemento de widgets</string>
+    <string name="settings_about_title">Acerca de</string>
+    <string name="settings_about_summary">Información de la app, el dispositivo y los complementos</string>
+    <string name="settings_donate_title">Donar</string>
+    <string name="settings_donate_summary">Apoya el desarrollo</string>
+    <string name="settings_log_level">Nivel de registro</string>
+    <string name="settings_unavailable">No disponible</string>
+    <string name="settings_ok">Aceptar</string>
+    <string name="settings_save">Guardar</string>
+    <string name="settings_cancel">Cancelar</string>
+    <string name="settings_delete">Eliminar</string>
+    <!-- Updates screen -->
+    <string name="settings_installed_version">Versión instalada</string>
+    <string name="settings_check_now">Comprobar ahora</string>
+    <string name="settings_check_now_summary">Buscar una versión más reciente en GitHub</string>
+    <string name="settings_checking">Comprobando…</string>
+    <string name="settings_no_connection">No se pudo contactar con GitHub. Revisa la conexión e inténtalo de nuevo.</string>
+    <string name="settings_update_available">Actualización disponible: v%1$s</string>
+    <string name="settings_update_available_prerelease">Actualización disponible: v%1$s (versión preliminar)</string>
+    <string name="settings_up_to_date">Estás al día (versión más reciente: %1$s).</string>
+    <string name="settings_view_update">Ver la actualización v%1$s</string>
+    <string name="settings_view_update_summary">Qué hay de nuevo, luego descarga e instala</string>
+    <string name="settings_notify_updates">Avisarme sobre actualizaciones</string>
+    <string name="settings_notify_updates_summary">Mostrar un aviso en la pantalla de la terminal cuando haya una nueva versión (se comprueba como máximo cada 6 horas)</string>
+    <string name="settings_include_prereleases">Incluir versiones preliminares</string>
+    <string name="settings_include_prereleases_summary">Ofrecer también versiones de prueba (compilaciones -pre)</string>
+    <string name="settings_skipped_version">Versión omitida: v%1$s</string>
+    <string name="settings_skipped_version_summary">Toca para que se te avise de nuevo sobre ella</string>
+    <string name="settings_release_page">Página de versiones</string>
+    <string name="settings_release_page_summary">Abrir las versiones de GhostNex Termux en GitHub</string>
+    <string name="settings_test_build">Compilación de prueba</string>
+    <string name="settings_pretend_old">Fingir que esta es la versión 0.0.0</string>
+    <string name="settings_pretend_old_summary">Hace que la versión actual aparezca como una actualización, para probar el aviso, la descarga y el instalador</string>
+    <!-- Features screen -->
+    <string name="settings_keyboard_category">Teclado</string>
+    <string name="settings_keyboard_suggestions_title">Sugerencias del teclado</string>
+    <string name="settings_keyboard_suggestions_summary">Mostrar la barra de autocorrección y sugerencias de palabras</string>
+    <string name="settings_autocorrect_title">Autocorrección de comandos</string>
+    <string name="settings_autocorrect_summary">Sugerir correcciones para comandos mal escritos (barra espaciadora)</string>
+    <string name="settings_url_detection_title">Detección de URL</string>
+    <string name="settings_url_detection_summary">Mantén presionada una URL en la terminal para abrirla o copiarla</string>
+    <string name="settings_extra_keys_title">Mostrar barra de teclas adicionales</string>
+    <string name="settings_extra_keys_summary">Mostrar la fila de teclas ESC, TAB y flechas sobre el teclado</string>
+    <string name="settings_extra_keys_drawer_title">Teclas adicionales en el cajón derecho</string>
+    <string name="settings_extra_keys_drawer_summary">Mueve las teclas adicionales a un cajón lateral derecho deslizable; se aplica al reiniciar</string>
+    <string name="settings_toolbar_buttons_category">Botones de la barra de herramientas</string>
+    <string name="settings_ac_button_title">Botón de autocorrección</string>
+    <string name="settings_ac_button_summary">Mostrar el botón de activación de autocorrección en la barra de herramientas</string>
+    <string name="settings_root_button_title">Botón de root</string>
+    <string name="settings_stt_button_title">Botón de voz a texto</string>
+    <string name="settings_packages_button_title">Botón del gestor de paquetes</string>
+    <string name="settings_clear_button_title">Botón de limpiar terminal</string>
+    <string name="settings_session_tabs_category">Pestañas de sesión</string>
+    <string name="settings_session_tabs_title">Mostrar pestañas de sesión</string>
+    <string name="settings_session_tabs_summary">Mostrar las pestañas de sesión en la parte superior</string>
+    <string name="settings_session_rename_title">Renombrar sesiones</string>
+    <string name="settings_session_rename_summary">Mantén presionada una pestaña de sesión para renombrarla</string>
+    <string name="settings_startup_category">Inicio</string>
+    <string name="settings_startup_script_title">Script de inicio</string>
+    <string name="settings_startup_script_summary">Ejecutar ~/.termux/startup-script.sh en cada sesión nueva</string>
+    <string name="settings_edit_startup_script_title">Editar script de inicio</string>
+    <string name="settings_edit_startup_script_summary">Editar ~/.termux/startup-script.sh</string>
+    <string name="settings_shell_category">Shell</string>
+    <string name="settings_zsh_installed">✓ Instalado</string>
+    <string name="settings_install_zsh_title">Instalar Zsh</string>
+    <string name="settings_install_zsh_summary">Necesario para el resaltado de sintaxis y las autosugerencias</string>
+    <string name="settings_shell_enhancements_title">Mejoras del shell</string>
+    <string name="settings_shell_enhancements_summary">Autosugerencias y resaltado de sintaxis (requiere Zsh)</string>
+    <string name="settings_shell_enhancements_no_zsh">Instala Zsh primero para activar esto</string>
+    <string name="settings_drawer_category">Cajón</string>
+    <string name="settings_drawer_export_title">Exportar pantalla y crear script</string>
+    <string name="settings_drawer_export_summary">Mostrar los botones Exportar pantalla y Crear script en el cajón</string>
+    <string name="settings_drawer_pkg_update_title">Botón de actualización de paquetes</string>
+    <string name="settings_drawer_pkg_update_summary">Mostrar un botón que ejecuta pkg update &amp;&amp; pkg upgrade -y</string>
+    <string name="settings_drawer_cmd_buttons_title">Botones de comando del cajón</string>
+    <string name="settings_drawer_cmd_buttons_summary">Mostrar botones de acceso directo a comandos personalizables</string>
+    <string name="settings_background_category">Fondo</string>
+    <string name="settings_floating_window_category">Ventana flotante</string>
+    <string name="settings_floating_window_in_app_title">Ventana flotante (en la app)</string>
+    <string name="settings_floating_window_in_app_summary">Mostrar la miniterminal dentro de GhostNex Termux desde el menú +</string>
+    <string name="settings_floating_window_overlay_title">Ventana flotante sobre otras apps</string>
+    <string name="settings_floating_window_overlay_summary">Permite que la miniterminal flote sobre otras apps; necesita el permiso \"Mostrar sobre otras apps\"</string>
+    <string name="settings_allow_overlay_title">Permitir mostrar sobre otras apps</string>
+    <string name="settings_allow_overlay_summary">Abrir los ajustes del sistema para permitir la ventana flotante sobre otras apps</string>
+    <string name="settings_permissions_category">Permisos</string>
+    <string name="settings_storage_permission_title">Conceder permiso de almacenamiento</string>
+    <string name="settings_storage_permission_summary">Permitir el acceso a /sdcard y configurar los enlaces simbólicos de ~/storage</string>
+    <string name="settings_restart_required">Reinicio necesario</string>
+    <string name="settings_restart_required_message">Inicia una nueva sesión de terminal para que este cambio surta efecto.</string>
+    <string name="settings_startup_script_saved">Script de inicio guardado</string>
+    <string name="settings_startup_script_save_failed">No se pudo guardar: %1$s</string>
+    <!-- Text Expansion screen -->
+    <string name="settings_enable_text_expansion">Activar expansión de texto</string>
+    <string name="settings_add_new">Agregar</string>
+    <string name="settings_add_new_summary">Crear una nueva expansión</string>
+    <string name="settings_no_expansions">Aún no hay expansiones. Toca «Agregar» para crear una.</string>
+    <string name="settings_edit_expansion">Editar expansión</string>
+    <string name="settings_add_expansion">Agregar expansión</string>
+    <string name="settings_trigger_label">Activador (p. ej., ;ll)</string>
+    <string name="settings_expansion_label">Expansión (p. ej., ls -la)</string>
+    <string name="settings_trigger_empty">El activador no puede estar vacío</string>
+    <!-- Backup screen -->
+    <string name="settings_basic_backup_title">Copia de seguridad básica (solo inicio)</string>
+    <string name="settings_basic_backup_summary">Guardar un .tar.gz de tu directorio de inicio</string>
+    <string name="settings_full_backup_title">Copia de seguridad completa (inicio + usr)</string>
+    <string name="settings_full_backup_summary">Guardar un .tar.gz de inicio y usr</string>
+    <string name="settings_restore_title">Restaurar desde una copia de seguridad</string>
+    <string name="settings_restore_summary">Elige un .tar.gz para restaurar</string>
+    <string name="settings_backing_up_home">Creando copia de seguridad de inicio…</string>
+    <string name="settings_backing_up_full">Creando copia de seguridad de inicio + usr…</string>
+    <string name="settings_backup_complete">Copia de seguridad completada</string>
+    <string name="settings_backup_failed">Error en la copia de seguridad: %1$s</string>
+    <string name="settings_restoring">Restaurando…</string>
+    <string name="settings_restore_complete">Restauración completada</string>
+    <string name="settings_restore_failed">Error en la restauración: %1$s</string>
+    <string name="settings_restore_type_title">¿Qué tipo de copia de seguridad es esta?</string>
+    <string name="settings_restore_type_message">Elige el tipo correcto para usar el método de restauración adecuado.</string>
+    <string name="settings_restore_full">Completa (inicio + usr)</string>
+    <string name="settings_restore_basic">Básica (solo inicio)</string>
+    <string name="settings_restore_confirm_title">Restaurar Termux</string>
+    <string name="settings_restore_confirm_full">Esto sobrescribirá tus directorios de inicio y usr. ¿Continuar?</string>
+    <string name="settings_restore_confirm_basic">Esto sobrescribirá tu directorio de inicio. ¿Continuar?</string>
+    <string name="settings_restore_button">Restaurar</string>
+    <!-- Termux (upstream) screens -->
+    <string name="settings_debugging_title">Depuración</string>
+    <string name="settings_debugging_summary">Nivel de registro y opciones de depuración</string>
+    <string name="settings_terminal_io_title">E/S de terminal</string>
+    <string name="settings_terminal_io_summary">Comportamiento del teclado en pantalla</string>
+    <string name="settings_terminal_view_title">Vista de terminal</string>
+    <string name="settings_terminal_view_summary">Ajuste de márgenes de la terminal</string>
+    <string name="settings_logging_category">Registro</string>
+    <string name="settings_view_category">Vista</string>
+    <string name="settings_soft_keyboard_title">Teclado en pantalla activado</string>
+    <string name="settings_soft_keyboard_summary">Mostrar el teclado en pantalla</string>
+    <string name="settings_soft_keyboard_no_hw_title">Solo si no hay teclado físico</string>
+    <string name="settings_soft_keyboard_no_hw_summary">Ocultar el teclado en pantalla cuando hay un teclado físico conectado</string>
+    <string name="settings_terminal_margin_title">Ajuste de márgenes de la terminal</string>
+    <string name="settings_terminal_margin_summary">Ajustar los márgenes automáticamente para evitar esquinas redondeadas o recortes</string>
+    <string name="settings_key_logging_title">Registro de teclas de la vista de terminal</string>
+    <string name="settings_key_logging_summary">Registrar eventos de teclas (detallado)</string>
+    <string name="settings_plugin_errors_title">Notificaciones de errores de complementos</string>
+    <string name="settings_crash_reports_title">Notificaciones de informes de fallos</string>
+
+</resources>

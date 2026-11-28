@@ -38,10 +38,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ghostnex.compose.NewTermuxComposeTheme
 import com.ghostnex.features.NewTermuxSettings
+import com.ghostnex.termux.R
 import com.ghostnex.termux.app.TermuxActivity
 import com.termux.shared.termux.TermuxConstants
 import kotlinx.coroutines.Dispatchers
@@ -119,10 +121,10 @@ private fun PackageManagerScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Package Manager") },
+                title = { Text(stringResource(R.string.pkgmgr_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.pkgmgr_back))
                     }
                 },
             )
@@ -131,24 +133,24 @@ private fun PackageManagerScreen(
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             TabRow(selectedTabIndex = tab) {
                 Tab(selected = tab == TAB_INSTALLED, onClick = { tab = TAB_INSTALLED; query = "" },
-                    text = { Text("Installed (${if (installedLoaded) installed.size else "…"})") })
+                    text = { Text(stringResource(R.string.pkgmgr_tab_installed, if (installedLoaded) installed.size.toString() else "…")) })
                 Tab(selected = tab == TAB_AVAILABLE, onClick = { tab = TAB_AVAILABLE; query = "" },
-                    text = { Text("Available (${if (availableLoaded) available.size else "…"})") })
+                    text = { Text(stringResource(R.string.pkgmgr_tab_available, if (availableLoaded) available.size.toString() else "…")) })
             }
 
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text("Search packages") },
+                label = { Text(stringResource(R.string.pkgmgr_search_packages)) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             )
 
             val status = when {
-                !loaded -> "Loading…"
-                filtered.isEmpty() -> if (q.isEmpty()) "No packages found." else "No results for \"$q\"."
-                else -> "${filtered.size} package${if (filtered.size == 1) "" else "s"}"
+                !loaded -> stringResource(R.string.pkgmgr_loading)
+                filtered.isEmpty() -> if (q.isEmpty()) stringResource(R.string.pkgmgr_no_packages) else stringResource(R.string.pkgmgr_no_results_for, q)
+                else -> stringResource(R.string.pkgmgr_package_count, filtered.size, if (filtered.size == 1) "" else "s")
             }
             Text(
                 status,
@@ -164,12 +166,12 @@ private fun PackageManagerScreen(
                     PackageRow(
                         entry = entry,
                         subtitle = if (tab == TAB_INSTALLED) {
-                            if (entry.version != null) "v${entry.version}" else "installed"
+                            if (entry.version != null) stringResource(R.string.pkgmgr_version_prefix, entry.version) else stringResource(R.string.pkgmgr_installed_label)
                         } else {
-                            if (entry.name in installedNames) "Installed · Termux repo" else "Termux repo"
+                            if (entry.name in installedNames) stringResource(R.string.pkgmgr_installed_repo) else stringResource(R.string.pkgmgr_termux_repo)
                         },
                         actionLabel = if (availableTab) {
-                            if (entry.name in installedNames) "Installed" else "Install"
+                            if (entry.name in installedNames) stringResource(R.string.pkgmgr_installed) else stringResource(R.string.pkgmgr_install)
                         } else null,
                         actionEnabled = availableTab && entry.name !in installedNames,
                         onAction = if (availableTab) {
@@ -187,37 +189,39 @@ private fun PackageManagerScreen(
     detail?.let { entry ->
         val installedTab = tab == TAB_INSTALLED
         val alreadyInstalled = installedTab || entry.name in installedNames
-        val message = buildString {
-            entry.version?.let { append("Version: $it\n\n") }
-            entry.description?.takeIf { it.isNotEmpty() }?.let { append("$it\n\n") }
-            append("Repository: Termux Package Repository\npkg.termux.dev\n\n")
-            append(if (installedTab) "Command: pkg uninstall ${entry.name}" else "Command: pkg install ${entry.name}")
-        }
         AlertDialog(
             onDismissRequest = { detail = null },
             title = { Text(entry.name) },
-            text = { Text(message) },
+            text = {
+                val message = buildString {
+                    entry.version?.let { append(stringResource(R.string.pkgmgr_detail_version, it)) }
+                    entry.description?.takeIf { it.isNotEmpty() }?.let { append("$it\n\n") }
+                    append(stringResource(R.string.pkgmgr_detail_repository))
+                    append(if (installedTab) stringResource(R.string.pkgmgr_detail_command_uninstall, entry.name) else stringResource(R.string.pkgmgr_detail_command_install, entry.name))
+                }
+                Text(message)
+            },
             confirmButton = {
                 if (installedTab) {
-                    TextButton(onClick = { detail = null; confirmUninstall = entry }) { Text("Uninstall") }
+                    TextButton(onClick = { detail = null; confirmUninstall = entry }) { Text(stringResource(R.string.pkgmgr_uninstall)) }
                 } else {
-                    val label = if (alreadyInstalled) "Reinstall" else "Install"
+                    val label = if (alreadyInstalled) stringResource(R.string.pkgmgr_reinstall) else stringResource(R.string.pkgmgr_install)
                     TextButton(onClick = { detail = null; onRunCommand("pkg install -y ${entry.name}\n") }) { Text(label) }
                 }
             },
-            dismissButton = { TextButton(onClick = { detail = null }) { Text("Close") } },
+            dismissButton = { TextButton(onClick = { detail = null }) { Text(stringResource(R.string.pkgmgr_close)) } },
         )
     }
 
     confirmUninstall?.let { entry ->
         AlertDialog(
             onDismissRequest = { confirmUninstall = null },
-            title = { Text("Uninstall ${entry.name}?") },
-            text = { Text("This will remove the package from your Termux environment.") },
+            title = { Text(stringResource(R.string.pkgmgr_uninstall_title, entry.name)) },
+            text = { Text(stringResource(R.string.pkgmgr_uninstall_message)) },
             confirmButton = {
-                TextButton(onClick = { confirmUninstall = null; onRunCommand("pkg uninstall ${entry.name}\n") }) { Text("Uninstall") }
+                TextButton(onClick = { confirmUninstall = null; onRunCommand("pkg uninstall ${entry.name}\n") }) { Text(stringResource(R.string.pkgmgr_uninstall)) }
             },
-            dismissButton = { TextButton(onClick = { confirmUninstall = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmUninstall = null }) { Text(stringResource(R.string.pkgmgr_cancel)) } },
         )
     }
 }

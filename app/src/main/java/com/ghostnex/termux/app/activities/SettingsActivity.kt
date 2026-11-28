@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,10 +52,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.core.os.LocaleListCompat
 import androidx.compose.ui.unit.dp
 import com.ghostnex.compose.MenuItemDivider
 import com.ghostnex.compose.NewTermuxComposeTheme
 import com.ghostnex.compose.outlinedMenuCard
+import com.ghostnex.termux.R
 import com.ghostnex.features.NewTermuxSettings
 import com.ghostnex.features.TextExpansionStore
 import com.ghostnex.update.UpdateHighlightsDialog
@@ -86,6 +90,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.util.Locale
 
 /**
  * GhostNex Termux settings, fully rewritten in Jetpack Compose (Phase 5), replacing
@@ -147,7 +152,7 @@ private fun SettingsScaffold(title: String, onBack: () -> Unit, content: @Compos
                 title = { Text(title) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.settings_back))
                     }
                 },
             )
@@ -213,8 +218,8 @@ private fun KeepAliveSwitch(activity: Activity) {
     val context = LocalContext.current
     var checked by remember { mutableStateOf(NewTermuxSettings.isKeepAliveInBackground(context)) }
     SwitchRow(
-        title = "Keep alive in background",
-        summary = "Hold a foreground wake lock while sessions run so the app survives when you launch a game. Turn off to save battery.",
+        title = stringResource(R.string.keep_alive_background_title),
+        summary = stringResource(R.string.keep_alive_background_summary),
         checked = checked,
     ) {
         checked = it
@@ -235,7 +240,7 @@ private fun LogLevelRow(context: Context, current: Int, onSelect: (Int) -> Unit)
     var value by remember { mutableStateOf(current) }
     val idx = values.indexOf(value.toString()).coerceAtLeast(0)
     Box {
-        NavRow(title = "Log level", summary = labels.getOrNull(idx)) { expanded = true }
+        NavRow(title = stringResource(R.string.settings_log_level), summary = labels.getOrNull(idx)) { expanded = true }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.outlinedMenuCard()) {
             values.forEachIndexed { i, v ->
                 if (i > 0) MenuItemDivider()
@@ -245,6 +250,47 @@ private fun LogLevelRow(context: Context, current: Int, onSelect: (Int) -> Unit)
                         value = lvl
                         onSelect(lvl)
                     }
+                })
+            }
+        }
+    }
+}
+
+/**
+ * App language selector (Settings → Language). Persists the choice in
+ * NewTermuxSettings and applies it with AppCompatDelegate, which also stores
+ * it so the locale survives restarts; the activity is recreated so the new
+ * language takes effect immediately. "" follows the system language.
+ */
+@Composable
+private fun LanguageRow(context: Context, activity: Activity) {
+    val options = listOf(
+        NewTermuxSettings.APP_LANGUAGE_SYSTEM,
+        NewTermuxSettings.APP_LANGUAGE_ENGLISH,
+        NewTermuxSettings.APP_LANGUAGE_SPANISH,
+    )
+    val labels = listOf(
+        stringResource(R.string.language_system_default),
+        stringResource(R.string.language_english),
+        stringResource(R.string.language_spanish),
+    )
+    var expanded by remember { mutableStateOf(false) }
+    var current by remember { mutableStateOf(NewTermuxSettings.getAppLanguage(context)) }
+    val idx = options.indexOf(current).coerceAtLeast(0)
+    Box {
+        NavRow(title = stringResource(R.string.language_title), summary = labels.getOrNull(idx)) { expanded = true }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.outlinedMenuCard()) {
+            options.forEachIndexed { i, value ->
+                if (i > 0) MenuItemDivider()
+                DropdownMenuItem(text = { Text(labels[i]) }, onClick = {
+                    expanded = false
+                    current = value
+                    NewTermuxSettings.setAppLanguage(context, value)
+                    AppCompatDelegate.setApplicationLocales(
+                        if (value.isEmpty()) LocaleListCompat.getEmptyLocaleList()
+                        else LocaleListCompat.create(Locale(value))
+                    )
+                    activity.recreate()
                 })
             }
         }
@@ -266,28 +312,29 @@ private fun RootScreen(activity: Activity, onBack: () -> Unit, onNav: (Route) ->
 
     fun launch(cls: Class<*>) = context.startActivity(Intent(context, cls))
 
-    SettingsScaffold("Settings", onBack) { mod ->
+    SettingsScaffold(stringResource(R.string.settings_title), onBack) { mod ->
         Column(modifier = mod) {
-            NavRow("Updates", "Version ${UpdateManager.installedVersionName()} · check for new releases") { onNav(Route.UPDATES) }
-            NavRow("Appearance", "Accent color, UI theme and layout") { launch(ThemePickerActivity::class.java) }
-            NavRow("Package Manager", "Browse, search and install packages") { launch(PackageManagerActivity::class.java) }
-            NavRow("SSH Manager", "Save and connect to multiple SSH servers") { launch(SshManagerActivity::class.java) }
-            NavRow("File Manager", "Browse, edit, and manage files in your Termux home") { launch(FileManagerActivity::class.java) }
+            NavRow(stringResource(R.string.settings_updates_title), stringResource(R.string.settings_updates_summary, UpdateManager.installedVersionName())) { onNav(Route.UPDATES) }
+            NavRow(stringResource(R.string.settings_appearance_title), stringResource(R.string.settings_appearance_summary)) { launch(ThemePickerActivity::class.java) }
+            LanguageRow(context, activity)
+            NavRow(stringResource(R.string.settings_package_manager_title), stringResource(R.string.settings_package_manager_summary)) { launch(PackageManagerActivity::class.java) }
+            NavRow(stringResource(R.string.settings_ssh_manager_title), stringResource(R.string.settings_ssh_manager_summary)) { launch(SshManagerActivity::class.java) }
+            NavRow(stringResource(R.string.settings_file_manager_title), stringResource(R.string.settings_file_manager_summary)) { launch(FileManagerActivity::class.java) }
             HorizontalDivider()
-            NavRow("Backup & Restore", "Back up or restore your Termux environment") { onNav(Route.BACKUP) }
-            NavRow("Features", "Toggle GhostNex Termux features on or off") { onNav(Route.FEATURES) }
-            NavRow("Text Expansion", "Auto-expand short triggers to full commands") { onNav(Route.TEXT_EXPANSION) }
+            NavRow(stringResource(R.string.settings_backup_title), stringResource(R.string.settings_backup_summary)) { onNav(Route.BACKUP) }
+            NavRow(stringResource(R.string.settings_features_title), stringResource(R.string.settings_features_summary)) { onNav(Route.FEATURES) }
+            NavRow(stringResource(R.string.settings_text_expansion_title), stringResource(R.string.settings_text_expansion_summary)) { onNav(Route.TEXT_EXPANSION) }
             HorizontalDivider()
-            NavRow("Termux", "Terminal, keyboard and debugging options") { onNav(Route.TERMUX) }
-            if (apiInstalled) NavRow("Termux:API", "API plugin settings") { onNav(Route.PLUGIN_API) }
-            if (floatInstalled) NavRow("Termux:Float", "Floating window plugin settings") { onNav(Route.PLUGIN_FLOAT) }
-            if (taskerInstalled) NavRow("Termux:Tasker", "Tasker plugin settings") { onNav(Route.PLUGIN_TASKER) }
-            if (widgetInstalled) NavRow("Termux:Widget", "Widget plugin settings") { onNav(Route.PLUGIN_WIDGET) }
+            NavRow(stringResource(R.string.settings_termux_title), stringResource(R.string.settings_termux_summary)) { onNav(Route.TERMUX) }
+            if (apiInstalled) NavRow("Termux:API", stringResource(R.string.settings_plugin_api_summary)) { onNav(Route.PLUGIN_API) }
+            if (floatInstalled) NavRow("Termux:Float", stringResource(R.string.settings_plugin_float_summary)) { onNav(Route.PLUGIN_FLOAT) }
+            if (taskerInstalled) NavRow("Termux:Tasker", stringResource(R.string.settings_plugin_tasker_summary)) { onNav(Route.PLUGIN_TASKER) }
+            if (widgetInstalled) NavRow("Termux:Widget", stringResource(R.string.settings_plugin_widget_summary)) { onNav(Route.PLUGIN_WIDGET) }
             HorizontalDivider()
-            NavRow("About", "App, device and plugin info") {
+            NavRow(stringResource(R.string.settings_about_title), stringResource(R.string.settings_about_summary)) {
                 scope.launch { openAbout(context) }
             }
-            if (donateVisible) NavRow("Donate", "Support development") { ShareUtils.openUrl(context, TermuxConstants.TERMUX_DONATE_URL) }
+            if (donateVisible) NavRow(stringResource(R.string.settings_donate_title), stringResource(R.string.settings_donate_summary)) { ShareUtils.openUrl(context, TermuxConstants.TERMUX_DONATE_URL) }
         }
     }
 }
@@ -313,46 +360,46 @@ private fun UpdatesScreen(activity: Activity, onBack: () -> Unit) {
             checking = false
             found = info?.takeIf { it.isNewer }
             status = when {
-                info == null -> "Couldn't reach GitHub. Check the connection and try again."
-                info.isNewer -> "Update available: v${info.versionName}" + if (info.prerelease) " (prerelease)" else ""
-                else -> "You're up to date (newest release: ${info.tag})."
+                info == null -> context.getString(R.string.settings_no_connection)
+                info.isNewer -> if (info.prerelease) context.getString(R.string.settings_update_available_prerelease, info.versionName) else context.getString(R.string.settings_update_available, info.versionName)
+                else -> context.getString(R.string.settings_up_to_date, info.tag)
             }
             if (found != null) showDialog = true
         }
     }
 
-    SettingsScaffold("Updates", onBack) { mod ->
+    SettingsScaffold(stringResource(R.string.settings_updates_title), onBack) { mod ->
         Column(modifier = mod) {
-            NavRow("Installed version", UpdateManager.installedVersionName(), enabled = false) {}
-            NavRow("Check now", status ?: "Look for a newer release on GitHub", enabled = !checking) { checkNow() }
+            NavRow(stringResource(R.string.settings_installed_version), UpdateManager.installedVersionName(), enabled = false) {}
+            NavRow(stringResource(R.string.settings_check_now), status ?: stringResource(R.string.settings_check_now_summary), enabled = !checking) { checkNow() }
             if (checking) {
                 Row(modifier = Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(10.dp))
-                    Text("Checking…", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.settings_checking), style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            found?.let { info -> NavRow("View update v${info.versionName}", "What's new, then download and install") { showDialog = true } }
+            found?.let { info -> NavRow(stringResource(R.string.settings_view_update, info.versionName), stringResource(R.string.settings_view_update_summary)) { showDialog = true } }
             HorizontalDivider()
-            SwitchRow("Notify me about updates", "Show a notice on the terminal screen when a new release is out (checked at most every 6 hours)", notify) {
+            SwitchRow(stringResource(R.string.settings_notify_updates), stringResource(R.string.settings_notify_updates_summary), notify) {
                 notify = it
                 UpdateManager.setNotifyEnabled(context, it)
             }
-            SwitchRow("Include prereleases", "Also offer test releases (-pre builds)", pre) {
+            SwitchRow(stringResource(R.string.settings_include_prereleases), stringResource(R.string.settings_include_prereleases_summary), pre) {
                 pre = it
                 UpdateManager.setIncludePrereleases(context, it)
             }
             if (skipped.isNotEmpty()) {
-                NavRow("Skipped version: v$skipped", "Tap to be notified about it again") {
+                NavRow(stringResource(R.string.settings_skipped_version, skipped), stringResource(R.string.settings_skipped_version_summary)) {
                     UpdateManager.clearSkippedVersion(context)
                     skipped = ""
                 }
             }
-            NavRow("Release page", "Open the GhostNex Termux releases on GitHub") { UpdateManager.openReleasePage(activity) }
+            NavRow(stringResource(R.string.settings_release_page), stringResource(R.string.settings_release_page_summary)) { UpdateManager.openReleasePage(activity) }
             if (UpdateManager.isTestBuild()) {
                 HorizontalDivider()
-                CategoryHeader("Test build")
-                SwitchRow("Pretend this is version 0.0.0", "Makes the current release show up as an update, to test the notice, download and installer", pretend) {
+                CategoryHeader(stringResource(R.string.settings_test_build))
+                SwitchRow(stringResource(R.string.settings_pretend_old), stringResource(R.string.settings_pretend_old_summary), pretend) {
                     pretend = it
                     UpdateManager.setPretendOld(context, it)
                 }
@@ -389,58 +436,58 @@ private fun FeaturesScreen(activity: Activity, onBack: () -> Unit) {
 
     val zshInstalled = remember { File(TermuxConstants.TERMUX_PREFIX_DIR_PATH, "bin/zsh").exists() }
 
-    SettingsScaffold("Features", onBack) { mod ->
+    SettingsScaffold(stringResource(R.string.settings_features_title), onBack) { mod ->
         Column(modifier = mod) {
-            CategoryHeader("Keyboard")
-            NtSwitch(context, NewTermuxSettings.KEY_KEYBOARD_SUGGESTIONS, "Keyboard Suggestions", "Show autocorrect and word suggestions bar")
-            NtSwitch(context, NewTermuxSettings.KEY_AUTOCORRECT, "Command Autocorrect", "Suggest corrections for mistyped commands (spacebar)")
-            NtSwitch(context, NewTermuxSettings.KEY_URL_DETECTION_ENABLED, "URL Detection", "Long-press a URL in the terminal to open or copy it")
-            NtSwitch(context, NewTermuxSettings.KEY_EXTRA_KEYS_VISIBLE, "Show Extra Keys Toolbar", "Show the ESC, TAB, arrow key row above the keyboard")
-            NtSwitch(context, NewTermuxSettings.KEY_EXTRA_KEYS_IN_DRAWER, "Extra Keys in Right Drawer", "Move extra keys to a swipeable right-side drawer — takes effect on restart")
+            CategoryHeader(stringResource(R.string.settings_keyboard_category))
+            NtSwitch(context, NewTermuxSettings.KEY_KEYBOARD_SUGGESTIONS, stringResource(R.string.settings_keyboard_suggestions_title), stringResource(R.string.settings_keyboard_suggestions_summary))
+            NtSwitch(context, NewTermuxSettings.KEY_AUTOCORRECT, stringResource(R.string.settings_autocorrect_title), stringResource(R.string.settings_autocorrect_summary))
+            NtSwitch(context, NewTermuxSettings.KEY_URL_DETECTION_ENABLED, stringResource(R.string.settings_url_detection_title), stringResource(R.string.settings_url_detection_summary))
+            NtSwitch(context, NewTermuxSettings.KEY_EXTRA_KEYS_VISIBLE, stringResource(R.string.settings_extra_keys_title), stringResource(R.string.settings_extra_keys_summary))
+            NtSwitch(context, NewTermuxSettings.KEY_EXTRA_KEYS_IN_DRAWER, stringResource(R.string.settings_extra_keys_drawer_title), stringResource(R.string.settings_extra_keys_drawer_summary))
 
-            CategoryHeader("Toolbar Buttons")
-            NtSwitch(context, NewTermuxSettings.KEY_SHOW_AC_BUTTON, "AC Toggle Button", "Show autocorrect on/off button in toolbar")
-            NtSwitch(context, NewTermuxSettings.KEY_SHOW_ROOT_BUTTON, "Root Toggle Button", null)
-            NtSwitch(context, NewTermuxSettings.KEY_SHOW_STT_BUTTON, "Speech-to-Text Button", null)
-            NtSwitch(context, NewTermuxSettings.KEY_SHOW_PACKAGES_BUTTON, "Package Manager Button", null)
-            NtSwitch(context, NewTermuxSettings.KEY_SHOW_CLEAR_BUTTON, "Clear Terminal Button", null)
+            CategoryHeader(stringResource(R.string.settings_toolbar_buttons_category))
+            NtSwitch(context, NewTermuxSettings.KEY_SHOW_AC_BUTTON, stringResource(R.string.settings_ac_button_title), stringResource(R.string.settings_ac_button_summary))
+            NtSwitch(context, NewTermuxSettings.KEY_SHOW_ROOT_BUTTON, stringResource(R.string.settings_root_button_title), null)
+            NtSwitch(context, NewTermuxSettings.KEY_SHOW_STT_BUTTON, stringResource(R.string.settings_stt_button_title), null)
+            NtSwitch(context, NewTermuxSettings.KEY_SHOW_PACKAGES_BUTTON, stringResource(R.string.settings_packages_button_title), null)
+            NtSwitch(context, NewTermuxSettings.KEY_SHOW_CLEAR_BUTTON, stringResource(R.string.settings_clear_button_title), null)
 
-            CategoryHeader("Session Tabs")
-            NtSwitch(context, NewTermuxSettings.KEY_SESSION_TABS, "Show Session Tabs", "Show session tab chips at the top")
-            NtSwitch(context, NewTermuxSettings.KEY_SESSION_RENAME_ENABLED, "Session Renaming", "Long-press a session tab to rename it")
+            CategoryHeader(stringResource(R.string.settings_session_tabs_category))
+            NtSwitch(context, NewTermuxSettings.KEY_SESSION_TABS, stringResource(R.string.settings_session_tabs_title), stringResource(R.string.settings_session_tabs_summary))
+            NtSwitch(context, NewTermuxSettings.KEY_SESSION_RENAME_ENABLED, stringResource(R.string.settings_session_rename_title), stringResource(R.string.settings_session_rename_summary))
 
-            CategoryHeader("Startup")
-            NtSwitch(context, NewTermuxSettings.KEY_STARTUP_SCRIPT_ENABLED, "Startup Script", "Run ~/.termux/startup-script.sh in each new session")
-            NavRow("Edit Startup Script", "Edit ~/.termux/startup-script.sh") { showScriptEditor = true }
+            CategoryHeader(stringResource(R.string.settings_startup_category))
+            NtSwitch(context, NewTermuxSettings.KEY_STARTUP_SCRIPT_ENABLED, stringResource(R.string.settings_startup_script_title), stringResource(R.string.settings_startup_script_summary))
+            NavRow(stringResource(R.string.settings_edit_startup_script_title), stringResource(R.string.settings_edit_startup_script_summary)) { showScriptEditor = true }
 
-            CategoryHeader("Shell")
+            CategoryHeader(stringResource(R.string.settings_shell_category))
             if (zshInstalled) {
-                NavRow("Zsh", "✓ Installed", enabled = false) {}
+                NavRow("Zsh", stringResource(R.string.settings_zsh_installed), enabled = false) {}
             } else {
-                NavRow("Install Zsh", "Required for syntax highlighting and autosuggestions") {
+                NavRow(stringResource(R.string.settings_install_zsh_title), stringResource(R.string.settings_install_zsh_summary)) {
                     NewTermuxSettings.setPendingCommand(context, "pkg install zsh\n")
                     activity.finish()
                 }
             }
             ZshPluginsSwitch(context, zshInstalled, onChanged = { showRestartWarning = true })
 
-            CategoryHeader("Drawer")
-            NtSwitch(context, NewTermuxSettings.KEY_SHOW_DRAWER_EXPORT_SCRIPT, "Export Screen & Make Script", "Show Export Screen and Make Script buttons in the drawer")
-            NtSwitch(context, NewTermuxSettings.KEY_SHOW_DRAWER_PKG_UPDATE, "Pkg Update Button", "Show a button that runs pkg update && pkg upgrade -y")
-            NtSwitch(context, NewTermuxSettings.KEY_SHOW_DRAWER_CMD_BUTTONS, "Drawer Command Buttons", "Show customisable command shortcut buttons")
+            CategoryHeader(stringResource(R.string.settings_drawer_category))
+            NtSwitch(context, NewTermuxSettings.KEY_SHOW_DRAWER_EXPORT_SCRIPT, stringResource(R.string.settings_drawer_export_title), stringResource(R.string.settings_drawer_export_summary))
+            NtSwitch(context, NewTermuxSettings.KEY_SHOW_DRAWER_PKG_UPDATE, stringResource(R.string.settings_drawer_pkg_update_title), stringResource(R.string.settings_drawer_pkg_update_summary))
+            NtSwitch(context, NewTermuxSettings.KEY_SHOW_DRAWER_CMD_BUTTONS, stringResource(R.string.settings_drawer_cmd_buttons_title), stringResource(R.string.settings_drawer_cmd_buttons_summary))
 
-            CategoryHeader("Background")
+            CategoryHeader(stringResource(R.string.settings_background_category))
             KeepAliveSwitch(activity)
 
-            CategoryHeader("Floating Window")
-            NtSwitch(context, NewTermuxSettings.KEY_FLOATING_WINDOW_IN_APP, "Floating Window (In-App)", "Show the mini-terminal inside GhostNex Termux from the + menu")
-            NtSwitch(context, NewTermuxSettings.KEY_FLOATING_WINDOW_OVERLAY, "Floating Window Over Other Apps", "Let the mini-terminal float over other apps — needs the \"Draw over other apps\" permission")
-            NavRow("Allow Drawing Over Other Apps", "Open the system settings to allow the floating window over other apps") {
+            CategoryHeader(stringResource(R.string.settings_floating_window_category))
+            NtSwitch(context, NewTermuxSettings.KEY_FLOATING_WINDOW_IN_APP, stringResource(R.string.settings_floating_window_in_app_title), stringResource(R.string.settings_floating_window_in_app_summary))
+            NtSwitch(context, NewTermuxSettings.KEY_FLOATING_WINDOW_OVERLAY, stringResource(R.string.settings_floating_window_overlay_title), stringResource(R.string.settings_floating_window_overlay_summary))
+            NavRow(stringResource(R.string.settings_allow_overlay_title), stringResource(R.string.settings_allow_overlay_summary)) {
                 (activity as? TermuxActivity)?.let { FloatingWindowOverlay.requestOverlayPermission(it) }
             }
 
-            CategoryHeader("Permissions")
-            NavRow("Grant Storage Permission", "Allow access to /sdcard and set up ~/storage symlinks") {
+            CategoryHeader(stringResource(R.string.settings_permissions_category))
+            NavRow(stringResource(R.string.settings_storage_permission_title), stringResource(R.string.settings_storage_permission_summary)) {
                 (activity as? TermuxActivity)?.requestStoragePermission(false)
             }
             Spacer(Modifier.size(16.dp))
@@ -453,9 +500,9 @@ private fun FeaturesScreen(activity: Activity, onBack: () -> Unit) {
     if (showRestartWarning) {
         AlertDialog(
             onDismissRequest = { showRestartWarning = false },
-            title = { Text("Restart Required") },
-            text = { Text("Start a new terminal session for this change to take effect.") },
-            confirmButton = { TextButton(onClick = { showRestartWarning = false }) { Text("OK") } },
+            title = { Text(stringResource(R.string.settings_restart_required)) },
+            text = { Text(stringResource(R.string.settings_restart_required_message)) },
+            confirmButton = { TextButton(onClick = { showRestartWarning = false }) { Text(stringResource(R.string.settings_ok)) } },
         )
     }
 }
@@ -464,8 +511,8 @@ private fun FeaturesScreen(activity: Activity, onBack: () -> Unit) {
 private fun ZshPluginsSwitch(context: Context, zshInstalled: Boolean, onChanged: () -> Unit) {
     var checked by remember { mutableStateOf(NewTermuxSettings.isZshPluginsEnabled(context)) }
     SwitchRow(
-        title = "Shell Enhancements",
-        summary = if (zshInstalled) "Autosuggestions + syntax highlighting (requires Zsh)" else "Install Zsh first to enable this",
+        title = stringResource(R.string.settings_shell_enhancements_title),
+        summary = if (zshInstalled) stringResource(R.string.settings_shell_enhancements_summary) else stringResource(R.string.settings_shell_enhancements_no_zsh),
         checked = checked,
         enabled = zshInstalled,
     ) {
@@ -482,7 +529,7 @@ private fun StartupScriptEditorDialog(context: Context, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf(if (scriptFile.exists()) runCatching { scriptFile.readText() }.getOrDefault("") else "") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit Startup Script") },
+        title = { Text(stringResource(R.string.settings_edit_startup_script_title)) },
         text = {
             OutlinedTextField(
                 value = text, onValueChange = { text = it },
@@ -494,14 +541,14 @@ private fun StartupScriptEditorDialog(context: Context, onDismiss: () -> Unit) {
                 try {
                     scriptFile.parentFile?.mkdirs()
                     scriptFile.writeText(text)
-                    Toast.makeText(context, "Startup script saved", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.settings_startup_script_saved), Toast.LENGTH_SHORT).show()
                     onDismiss()
                 } catch (e: Exception) {
-                    Toast.makeText(context, "Failed to save: ${e.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, context.getString(R.string.settings_startup_script_save_failed, e.message), Toast.LENGTH_LONG).show()
                 }
-            }) { Text("Save") }
+            }) { Text(stringResource(R.string.settings_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
     )
 }
 
@@ -517,17 +564,17 @@ private fun TextExpansionScreen(onBack: () -> Unit) {
 
     fun persist() = TextExpansionStore.save(context, items.toMutableList())
 
-    SettingsScaffold("Text Expansion", onBack) { mod ->
+    SettingsScaffold(stringResource(R.string.settings_text_expansion_title), onBack) { mod ->
         Column(modifier = mod) {
-            SwitchRow("Enable Text Expansion", "Auto-expand short triggers to full commands", enabled) {
+            SwitchRow(stringResource(R.string.settings_enable_text_expansion), stringResource(R.string.settings_text_expansion_summary), enabled) {
                 enabled = it
                 NewTermuxSettings.set(context, NewTermuxSettings.KEY_TEXT_EXPANSION_ENABLED, it)
             }
             HorizontalDivider()
-            NavRow("Add New", "Create a new expansion") { editIndex = null; showEditor = true }
+            NavRow(stringResource(R.string.settings_add_new), stringResource(R.string.settings_add_new_summary)) { editIndex = null; showEditor = true }
             if (items.isEmpty()) {
                 Text(
-                    "No expansions yet. Tap 'Add New' to create one.",
+                    stringResource(R.string.settings_no_expansions),
                     modifier = Modifier.padding(16.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -539,7 +586,7 @@ private fun TextExpansionScreen(onBack: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("${exp.trigger}  →  ${exp.expansion}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = { items.removeAt(i); persist() }) { Text("Delete") }
+                        TextButton(onClick = { items.removeAt(i); persist() }) { Text(stringResource(R.string.settings_delete)) }
                     }
                 }
             }
@@ -582,23 +629,23 @@ private fun ExpansionEditorDialog(
     var expansion by remember { mutableStateOf(initExpansion) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initTrigger.isNotEmpty() || initExpansion.isNotEmpty()) "Edit Expansion" else "Add Expansion") },
+        title = { Text(stringResource(if (initTrigger.isNotEmpty() || initExpansion.isNotEmpty()) R.string.settings_edit_expansion else R.string.settings_add_expansion)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(trigger, { trigger = it }, label = { Text("Trigger (e.g. ;ll)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(expansion, { expansion = it }, label = { Text("Expansion (e.g. ls -la)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(trigger, { trigger = it }, label = { Text(stringResource(R.string.settings_trigger_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(expansion, { expansion = it }, label = { Text(stringResource(R.string.settings_expansion_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 if (trigger.trim().isEmpty()) {
-                    Toast.makeText(context, "Trigger cannot be empty", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.settings_trigger_empty), Toast.LENGTH_SHORT).show()
                     return@TextButton
                 }
                 onSave(trigger.trim(), expansion)
-            }) { Text("Save") }
+            }) { Text(stringResource(R.string.settings_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
     )
 }
 
@@ -614,30 +661,30 @@ private fun BackupScreen(onBack: () -> Unit) {
 
     val basicSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gzip")) { uri ->
         if (uri != null) scope.launch {
-            busy = "Backing up home…"
+            busy = context.getString(R.string.settings_backing_up_home)
             val err = withContext(Dispatchers.IO) { runBackup(context, uri, false) }
             busy = null
-            toast(context, if (err == null) "Backup complete" else "Backup failed: $err")
+            toast(context, if (err == null) context.getString(R.string.settings_backup_complete) else context.getString(R.string.settings_backup_failed, err))
         }
     }
     val fullSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gzip")) { uri ->
         if (uri != null) scope.launch {
-            busy = "Backing up home + usr…"
+            busy = context.getString(R.string.settings_backing_up_full)
             val err = withContext(Dispatchers.IO) { runBackup(context, uri, true) }
             busy = null
-            toast(context, if (err == null) "Backup complete" else "Backup failed: $err")
+            toast(context, if (err == null) context.getString(R.string.settings_backup_complete) else context.getString(R.string.settings_backup_failed, err))
         }
     }
     val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) { restoreUri = uri; restoreFull = null }
     }
 
-    SettingsScaffold("Backup & Restore", onBack) { mod ->
+    SettingsScaffold(stringResource(R.string.settings_backup_title), onBack) { mod ->
         Column(modifier = mod) {
-            NavRow("Basic backup (home only)", "Save a .tar.gz of your home directory") { basicSaver.launch("termux-home-backup.tar.gz") }
-            NavRow("Full backup (home + usr)", "Save a .tar.gz of home and usr") { fullSaver.launch("termux-full-backup.tar.gz") }
+            NavRow(stringResource(R.string.settings_basic_backup_title), stringResource(R.string.settings_basic_backup_summary)) { basicSaver.launch("termux-home-backup.tar.gz") }
+            NavRow(stringResource(R.string.settings_full_backup_title), stringResource(R.string.settings_full_backup_summary)) { fullSaver.launch("termux-full-backup.tar.gz") }
             HorizontalDivider()
-            NavRow("Restore from backup", "Pick a .tar.gz to restore") { restorePicker.launch(arrayOf("*/*")) }
+            NavRow(stringResource(R.string.settings_restore_title), stringResource(R.string.settings_restore_summary)) { restorePicker.launch(arrayOf("*/*")) }
         }
     }
 
@@ -659,10 +706,10 @@ private fun BackupScreen(onBack: () -> Unit) {
     if (restoreUri != null && restoreFull == null) {
         AlertDialog(
             onDismissRequest = { restoreUri = null },
-            title = { Text("What type of backup is this?") },
-            text = { Text("Choose the correct type so the right restore method is used.") },
-            confirmButton = { TextButton(onClick = { restoreFull = true }) { Text("Full (home + usr)") } },
-            dismissButton = { TextButton(onClick = { restoreFull = false }) { Text("Basic (home only)") } },
+            title = { Text(stringResource(R.string.settings_restore_type_title)) },
+            text = { Text(stringResource(R.string.settings_restore_type_message)) },
+            confirmButton = { TextButton(onClick = { restoreFull = true }) { Text(stringResource(R.string.settings_restore_full)) } },
+            dismissButton = { TextButton(onClick = { restoreFull = false }) { Text(stringResource(R.string.settings_restore_basic)) } },
         )
     }
     // Restore: confirm
@@ -671,20 +718,20 @@ private fun BackupScreen(onBack: () -> Unit) {
         val full = restoreFull!!
         AlertDialog(
             onDismissRequest = { restoreUri = null; restoreFull = null },
-            title = { Text("Restore Termux") },
-            text = { Text(if (full) "This will overwrite your home and usr directories. Continue?" else "This will overwrite your home directory. Continue?") },
+            title = { Text(stringResource(R.string.settings_restore_confirm_title)) },
+            text = { Text(if (full) stringResource(R.string.settings_restore_confirm_full) else stringResource(R.string.settings_restore_confirm_basic)) },
             confirmButton = {
                 TextButton(onClick = {
                     restoreUri = null; restoreFull = null
                     scope.launch {
-                        busy = "Restoring…"
+                        busy = context.getString(R.string.settings_restoring)
                         val err = withContext(Dispatchers.IO) { runRestore(context, uri, full) }
                         busy = null
-                        toast(context, if (err == null) "Restore complete" else "Restore failed: $err")
+                        toast(context, if (err == null) context.getString(R.string.settings_restore_complete) else context.getString(R.string.settings_restore_failed, err))
                     }
-                }) { Text("Restore") }
+                }) { Text(stringResource(R.string.settings_restore_button)) }
             },
-            dismissButton = { TextButton(onClick = { restoreUri = null; restoreFull = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { restoreUri = null; restoreFull = null }) { Text(stringResource(R.string.settings_cancel)) } },
         )
     }
 }
@@ -693,11 +740,11 @@ private fun BackupScreen(onBack: () -> Unit) {
 
 @Composable
 private fun TermuxScreen(onBack: () -> Unit, onNav: (Route) -> Unit) {
-    SettingsScaffold("Termux", onBack) { mod ->
+    SettingsScaffold(stringResource(R.string.settings_termux_title), onBack) { mod ->
         Column(modifier = mod) {
-            NavRow("Debugging", "Log level and debug options") { onNav(Route.DEBUGGING) }
-            NavRow("Terminal I/O", "Soft keyboard behavior") { onNav(Route.TERMINAL_IO) }
-            NavRow("Terminal View", "Terminal margin adjustment") { onNav(Route.TERMINAL_VIEW) }
+            NavRow(stringResource(R.string.settings_debugging_title), stringResource(R.string.settings_debugging_summary)) { onNav(Route.DEBUGGING) }
+            NavRow(stringResource(R.string.settings_terminal_io_title), stringResource(R.string.settings_terminal_io_summary)) { onNav(Route.TERMINAL_IO) }
+            NavRow(stringResource(R.string.settings_terminal_view_title), stringResource(R.string.settings_terminal_view_summary)) { onNav(Route.TERMINAL_VIEW) }
         }
     }
 }
@@ -706,14 +753,14 @@ private fun TermuxScreen(onBack: () -> Unit, onNav: (Route) -> Unit) {
 private fun TerminalIOScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { TermuxAppSharedPreferences.build(context, true) }
-    SettingsScaffold("Terminal I/O", onBack) { mod ->
+    SettingsScaffold(stringResource(R.string.settings_terminal_io_title), onBack) { mod ->
         Column(modifier = mod) {
-            if (prefs == null) { Text("Unavailable", modifier = Modifier.padding(16.dp)); return@Column }
-            CategoryHeader("Keyboard")
+            if (prefs == null) { Text(stringResource(R.string.settings_unavailable), modifier = Modifier.padding(16.dp)); return@Column }
+            CategoryHeader(stringResource(R.string.settings_keyboard_category))
             var soft by remember { mutableStateOf(prefs.isSoftKeyboardEnabled) }
-            SwitchRow("Soft keyboard enabled", "Show the on-screen keyboard", soft) { soft = it; prefs.setSoftKeyboardEnabled(it) }
+            SwitchRow(stringResource(R.string.settings_soft_keyboard_title), stringResource(R.string.settings_soft_keyboard_summary), soft) { soft = it; prefs.setSoftKeyboardEnabled(it) }
             var softNoHw by remember { mutableStateOf(prefs.isSoftKeyboardEnabledOnlyIfNoHardware) }
-            SwitchRow("Only if no hardware keyboard", "Hide soft keyboard when a hardware keyboard is connected", softNoHw) { softNoHw = it; prefs.setSoftKeyboardEnabledOnlyIfNoHardware(it) }
+            SwitchRow(stringResource(R.string.settings_soft_keyboard_no_hw_title), stringResource(R.string.settings_soft_keyboard_no_hw_summary), softNoHw) { softNoHw = it; prefs.setSoftKeyboardEnabledOnlyIfNoHardware(it) }
         }
     }
 }
@@ -722,12 +769,12 @@ private fun TerminalIOScreen(onBack: () -> Unit) {
 private fun TerminalViewScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { TermuxAppSharedPreferences.build(context, true) }
-    SettingsScaffold("Terminal View", onBack) { mod ->
+    SettingsScaffold(stringResource(R.string.settings_terminal_view_title), onBack) { mod ->
         Column(modifier = mod) {
-            if (prefs == null) { Text("Unavailable", modifier = Modifier.padding(16.dp)); return@Column }
-            CategoryHeader("View")
+            if (prefs == null) { Text(stringResource(R.string.settings_unavailable), modifier = Modifier.padding(16.dp)); return@Column }
+            CategoryHeader(stringResource(R.string.settings_view_category))
             var margin by remember { mutableStateOf(prefs.isTerminalMarginAdjustmentEnabled) }
-            SwitchRow("Terminal margin adjustment", "Auto-adjust margins to avoid rounded corners/cutouts", margin) { margin = it; prefs.setTerminalMarginAdjustment(it) }
+            SwitchRow(stringResource(R.string.settings_terminal_margin_title), stringResource(R.string.settings_terminal_margin_summary), margin) { margin = it; prefs.setTerminalMarginAdjustment(it) }
         }
     }
 }
@@ -736,17 +783,17 @@ private fun TerminalViewScreen(onBack: () -> Unit) {
 private fun DebuggingScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { TermuxAppSharedPreferences.build(context, true) }
-    SettingsScaffold("Debugging", onBack) { mod ->
+    SettingsScaffold(stringResource(R.string.settings_debugging_title), onBack) { mod ->
         Column(modifier = mod) {
-            if (prefs == null) { Text("Unavailable", modifier = Modifier.padding(16.dp)); return@Column }
-            CategoryHeader("Logging")
+            if (prefs == null) { Text(stringResource(R.string.settings_unavailable), modifier = Modifier.padding(16.dp)); return@Column }
+            CategoryHeader(stringResource(R.string.settings_logging_category))
             LogLevelRow(context, prefs.logLevel) { prefs.setLogLevel(context, it) }
             var keyLog by remember { mutableStateOf(prefs.isTerminalViewKeyLoggingEnabled) }
-            SwitchRow("Terminal view key logging", "Log key events (verbose)", keyLog) { keyLog = it; prefs.setTerminalViewKeyLoggingEnabled(it) }
+            SwitchRow(stringResource(R.string.settings_key_logging_title), stringResource(R.string.settings_key_logging_summary), keyLog) { keyLog = it; prefs.setTerminalViewKeyLoggingEnabled(it) }
             var pluginErr by remember { mutableStateOf(prefs.arePluginErrorNotificationsEnabled(false)) }
-            SwitchRow("Plugin error notifications", null, pluginErr) { pluginErr = it; prefs.setPluginErrorNotificationsEnabled(it) }
+            SwitchRow(stringResource(R.string.settings_plugin_errors_title), null, pluginErr) { pluginErr = it; prefs.setPluginErrorNotificationsEnabled(it) }
             var crash by remember { mutableStateOf(prefs.areCrashReportNotificationsEnabled(false)) }
-            SwitchRow("Crash report notifications", null, crash) { crash = it; prefs.setCrashReportNotificationsEnabled(it) }
+            SwitchRow(stringResource(R.string.settings_crash_reports_title), null, crash) { crash = it; prefs.setCrashReportNotificationsEnabled(it) }
         }
     }
 }
@@ -760,7 +807,7 @@ private fun PluginScreen(title: String, plugin: Plugin, onBack: () -> Unit) {
     val context = LocalContext.current
     SettingsScaffold(title, onBack) { mod ->
         Column(modifier = mod) {
-            CategoryHeader("Logging")
+            CategoryHeader(stringResource(R.string.settings_logging_category))
             when (plugin) {
                 Plugin.API -> {
                     val p = remember { TermuxAPIAppSharedPreferences.build(context, true) }
@@ -771,7 +818,7 @@ private fun PluginScreen(title: String, plugin: Plugin, onBack: () -> Unit) {
                     if (p != null) {
                         LogLevelRow(context, p.getLogLevel(true)) { p.setLogLevel(context, it, true) }
                         var keyLog by remember { mutableStateOf(p.isTerminalViewKeyLoggingEnabled(true)) }
-                        SwitchRow("Terminal view key logging", null, keyLog) { keyLog = it; p.setTerminalViewKeyLoggingEnabled(it, true) }
+                        SwitchRow(stringResource(R.string.settings_key_logging_title), null, keyLog) { keyLog = it; p.setTerminalViewKeyLoggingEnabled(it, true) }
                     }
                 }
                 Plugin.TASKER -> {

@@ -41,12 +41,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ghostnex.compose.NewTermuxComposeTheme
 import com.ghostnex.features.NewTermuxSettings
+import com.ghostnex.termux.R
 import com.ghostnex.features.SshProfile
 import com.ghostnex.features.SshProfileStore
 
@@ -93,15 +95,15 @@ private fun SshManagerScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("SSH Manager") },
+                title = { Text(stringResource(R.string.ssh_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.ssh_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { editorProfile = null; showEditor = true }) {
-                        Icon(Icons.Filled.Add, contentDescription = "Add profile")
+                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.ssh_add_profile))
                     }
                 },
             )
@@ -114,7 +116,7 @@ private fun SshManagerScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    "No SSH profiles yet.\nTap + to add one.",
+                    stringResource(R.string.ssh_empty),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -155,15 +157,15 @@ private fun SshManagerScreen(
         val tunnel = profile.tunnelLabel()
         AlertDialog(
             onDismissRequest = { connectTarget = null },
-            title = { Text("Connect to ${profile.nickname}") },
+            title = { Text(stringResource(R.string.ssh_connect_title, profile.nickname)) },
             text = {
-                Text(profile.displayLabel() + (if (tunnel != null) "\nTunnel: $tunnel" else ""))
+                Text(profile.displayLabel() + (if (tunnel != null) stringResource(R.string.ssh_tunnel_label, tunnel) else ""))
             },
             confirmButton = {
-                TextButton(onClick = { connectTarget = null; onConnect(profile) }) { Text("Connect") }
+                TextButton(onClick = { connectTarget = null; onConnect(profile) }) { Text(stringResource(R.string.ssh_connect)) }
             },
             dismissButton = {
-                TextButton(onClick = { connectTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { connectTarget = null }) { Text(stringResource(R.string.ssh_cancel)) }
             },
         )
     }
@@ -172,17 +174,17 @@ private fun SshManagerScreen(
     deleteTarget?.let { profile ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete Profile") },
-            text = { Text("Delete \"${profile.nickname}\"?") },
+            title = { Text(stringResource(R.string.ssh_delete_title)) },
+            text = { Text(stringResource(R.string.ssh_delete_message, profile.nickname)) },
             confirmButton = {
                 TextButton(onClick = {
                     profiles.remove(profile)
                     persist()
                     deleteTarget = null
-                }) { Text("Delete") }
+                }) { Text(stringResource(R.string.ssh_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { deleteTarget = null }) { Text(stringResource(R.string.ssh_cancel)) }
             },
         )
     }
@@ -219,14 +221,14 @@ private fun ProfileCard(
                 )
                 profile.tunnelLabel()?.let {
                     Text(
-                        "Tunnel: $it",
+                        stringResource(R.string.ssh_tunnel_label, it),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            TextButton(onClick = onEdit) { Text("Edit") }
-            TextButton(onClick = onDelete) { Text("Delete") }
+            TextButton(onClick = onEdit) { Text(stringResource(R.string.ssh_edit)) }
+            TextButton(onClick = onDelete) { Text(stringResource(R.string.ssh_delete)) }
         }
     }
 }
@@ -251,38 +253,40 @@ private fun SshEditorDialog(
 
     var error by remember { mutableStateOf<String?>(null) }
 
+    val requiredError = stringResource(R.string.ssh_required_error)
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (existing != null) "Edit Profile" else "Add SSH Profile") },
+        title = { Text(if (existing != null) stringResource(R.string.ssh_edit_profile) else stringResource(R.string.ssh_add_ssh_profile)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                OutlinedTextField(nickname, { nickname = it }, label = { Text("Nickname") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(host, { host = it }, label = { Text("Host") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(port, { port = it }, label = { Text("Port") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(username, { username = it }, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(keyPath, { keyPath = it }, label = { Text("Private key path (blank = password)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(nickname, { nickname = it }, label = { Text(stringResource(R.string.ssh_nickname)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(host, { host = it }, label = { Text(stringResource(R.string.ssh_host)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(port, { port = it }, label = { Text(stringResource(R.string.ssh_port)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(username, { username = it }, label = { Text(stringResource(R.string.ssh_username)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(keyPath, { keyPath = it }, label = { Text(stringResource(R.string.ssh_private_key_path)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
                 Spacer(Modifier.height(4.dp))
                 HorizontalDivider()
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text("Port forwarding", modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.ssh_port_forwarding), modifier = Modifier.weight(1f))
                     Switch(checked = tunnelEnabled, onCheckedChange = { tunnelEnabled = it })
                 }
 
                 if (tunnelEnabled) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = !tunnelRemote, onClick = { tunnelRemote = false })
-                        Text("Local (-L)", modifier = Modifier.clickable { tunnelRemote = false })
+                        Text(stringResource(R.string.ssh_local_forward), modifier = Modifier.clickable { tunnelRemote = false })
                         Spacer(Modifier.height(0.dp))
                         RadioButton(selected = tunnelRemote, onClick = { tunnelRemote = true })
-                        Text("Remote (-R)", modifier = Modifier.clickable { tunnelRemote = true })
+                        Text(stringResource(R.string.ssh_remote_forward), modifier = Modifier.clickable { tunnelRemote = true })
                     }
-                    OutlinedTextField(localPort, { localPort = it }, label = { Text("Local port") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(remoteHost, { remoteHost = it }, label = { Text("Remote host") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(remotePort, { remotePort = it }, label = { Text("Remote port") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(localPort, { localPort = it }, label = { Text(stringResource(R.string.ssh_local_port)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(remoteHost, { remoteHost = it }, label = { Text(stringResource(R.string.ssh_remote_host)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(remotePort, { remotePort = it }, label = { Text(stringResource(R.string.ssh_remote_port)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                 }
 
                 error?.let {
@@ -293,7 +297,7 @@ private fun SshEditorDialog(
         confirmButton = {
             TextButton(onClick = {
                 if (nickname.isBlank() || host.isBlank() || username.isBlank()) {
-                    error = "Nickname, host, and username are required"
+                    error = requiredError
                     return@TextButton
                 }
                 val profile = existing ?: SshProfile()
@@ -308,10 +312,10 @@ private fun SshEditorDialog(
                 profile.tunnelRemoteHost = remoteHost.trim()
                 profile.tunnelRemotePort = remotePort.trim().toIntOrNull() ?: 8080
                 onSave(profile)
-            }) { Text("Save") }
+            }) { Text(stringResource(R.string.ssh_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.ssh_cancel)) }
         },
     )
 }

@@ -1,6 +1,5 @@
 package com.ghostnex.termux.app.terminal;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -8,7 +7,9 @@ import android.os.Build;
 import android.provider.Settings;
 
 import com.ghostnex.features.NewTermuxSettings;
+import com.ghostnex.termux.R;
 import com.ghostnex.termux.app.TermuxActivity;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 /**
  * System-overlay mode for the floating mini-terminal (GhostNex v2 design).
@@ -46,14 +47,10 @@ public final class FloatingWindowOverlay {
      * the speed-dial; nothing is opened automatically here.
      */
     public static void requestOverlayPermission(TermuxActivity activity) {
-        new AlertDialog.Builder(activity)
-            .setTitle("Floating window over other apps")
-            .setMessage("To keep the mini-terminal visible while you use other apps, " +
-                "allow GhostNex Termux to \"Draw over other apps\".\n\n" +
-                "On the next screen, turn the permission on and come back — " +
-                "the floating window will open from the + menu.\n\n" +
-                "Without it, the floating window only works inside GhostNex Termux.")
-            .setPositiveButton("Open settings", (dialog, which) -> {
+        new MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.floating_window_permission_title)
+            .setMessage(R.string.floating_window_permission_message)
+            .setPositiveButton(R.string.floating_window_permission_open_settings, (dialog, which) -> {
                 try {
                     Intent intent = new Intent(
                         Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -63,9 +60,9 @@ public final class FloatingWindowOverlay {
                     activity.showToast("Could not open overlay settings", true);
                 }
             })
-            .setNegativeButton("Use in-app window", (dialog, which) ->
+            .setNegativeButton(R.string.floating_window_permission_use_in_app, (dialog, which) ->
                 activity.openFloatingWindowInApp())
-            .setNeutralButton("Cancel", null)
+            .setNeutralButton(R.string.floating_window_permission_cancel, null)
             .show();
     }
 

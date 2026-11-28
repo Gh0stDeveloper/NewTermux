@@ -12,6 +12,10 @@
         <item name="colorPrimary">@color/black</item>
         <item name="colorPrimaryVariant">@color/black</item>
 
+        <!-- GhostNex alert dialogs: Material You 3, violet on dark surface. -->
+        <item name="materialAlertDialogTheme">@style/GhostNexDialogTheme</item>
+        <item name="alertDialogTheme">@style/GhostNexDialogTheme</item>
+
         <item name="android:windowBackground">@color/black</item>
 
         <!-- Avoid action mode toolbar pushing down terminal content when

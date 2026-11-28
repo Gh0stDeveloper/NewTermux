@@ -31,6 +31,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import com.ghostnex.termux.BuildConfig;
 import com.ghostnex.termux.R;
@@ -485,7 +486,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Mark as prompted up front so this only ever appears once, regardless of the user's choice.
         com.ghostnex.features.NewTermuxSettings.setBatteryOptPrompted(this, true);
 
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
             .setTitle(R.string.battery_opt_prompt_title)
             .setMessage(R.string.battery_opt_prompt_message)
             .setPositiveButton(R.string.battery_opt_prompt_allow, (d, w) -> {

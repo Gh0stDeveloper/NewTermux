@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,6 +57,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import com.ghostnex.compose.NewTermuxComposeTheme
+import com.ghostnex.termux.R
 import com.ghostnex.update.UpdateManager.DownloadState
 import com.ghostnex.update.UpdateManager.UpdateInfo
 import java.util.Locale
@@ -180,15 +182,15 @@ fun UpdatePill(info: UpdateInfo, visible: Boolean, onDismiss: () -> Unit, onView
                     Icon(Icons.Filled.SystemUpdate, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                 }
                 Column {
-                    Text("Update available", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(stringResource(R.string.update_pill_title), color = MaterialTheme.colorScheme.onSurface, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     val size = fmtSize(info.apkSize)
                     Text(
-                        "v${info.versionName}" + (if (size.isNotEmpty()) " · $size" else ""),
+                        if (size.isNotEmpty()) stringResource(R.string.update_pill_version_with_size, info.versionName, size) else stringResource(R.string.update_pill_version, info.versionName),
                         color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.5.sp, maxLines = 1,
                     )
                 }
-                PillButton("Dismiss", NeutralButton, MaterialTheme.colorScheme.onSurface, onDismiss)
-                PillButton("View", UpdateGreen, Color.White, onView)
+                PillButton(stringResource(R.string.update_dismiss), NeutralButton, MaterialTheme.colorScheme.onSurface, onDismiss)
+                PillButton(stringResource(R.string.update_view), UpdateGreen, Color.White, onView)
             }
         }
     }
@@ -213,15 +215,15 @@ fun UpdateHighlightsDialog(info: UpdateInfo, onLater: () -> Unit, onSkip: () -> 
         UpdateCardSurface {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 CardHeader(
-                    title = "What's new in v${info.versionName}" + if (info.prerelease) " (prerelease)" else "",
+                    title = stringResource(R.string.update_whats_new, info.versionName) + if (info.prerelease) stringResource(R.string.update_prerelease_suffix) else "",
                     subtitle = listOf(
-                        "v${UpdateManager.installedVersionName()} → v${info.versionName}",
+                        stringResource(R.string.update_version_transition, UpdateManager.installedVersionName(), info.versionName),
                         fmtSize(info.apkSize),
                         info.publishedAt,
                     ).filter { it.isNotEmpty() }.joinToString(" · "),
                 )
                 Spacer(Modifier.height(14.dp))
-                Text("HIGHLIGHTS", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+                Text(stringResource(R.string.update_highlights_header), color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
                 Spacer(Modifier.height(8.dp))
                 if (info.highlights.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -238,17 +240,17 @@ fun UpdateHighlightsDialog(info: UpdateInfo, onLater: () -> Unit, onSkip: () -> 
                         }
                     }
                 } else {
-                    Text(info.notes.ifBlank { "Bug fixes and improvements." }, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.5.sp, lineHeight = 17.sp)
+                    Text(info.notes.ifBlank { stringResource(R.string.update_default_notes) }, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.5.sp, lineHeight = 17.sp)
                 }
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    "Installing closes GhostNex Termux: running commands stop. Your files, settings and tab layout are kept.",
+                    stringResource(R.string.update_install_warning),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, lineHeight = 15.sp,
                 )
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = onSkip, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) {
-                        Text("Skip this version", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.update_skip_version), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Spacer(Modifier.weight(1f))
                     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -256,12 +258,12 @@ fun UpdateHighlightsDialog(info: UpdateInfo, onLater: () -> Unit, onSkip: () -> 
                         onClick = { (ctx as? Activity)?.let { UpdateManager.openReleasePage(it, info.pageUrl) } },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                         modifier = Modifier.height(28.dp),
-                    ) { Text("Full notes ↗", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.primary) }
+                    ) { Text(stringResource(R.string.update_full_notes), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.primary) }
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CardButton("Later", NeutralButton, MaterialTheme.colorScheme.onSurface, onLater, Modifier.weight(1f))
-                    CardButton("Update now", UpdateGreen, Color.White, onUpdate, Modifier.weight(1f))
+                    CardButton(stringResource(R.string.update_later), NeutralButton, MaterialTheme.colorScheme.onSurface, onLater, Modifier.weight(1f))
+                    CardButton(stringResource(R.string.update_update_now), UpdateGreen, Color.White, onUpdate, Modifier.weight(1f))
                 }
             }
         }
@@ -297,7 +299,7 @@ private fun UpdateDownloadCard(s: DownloadState.Downloading) {
     Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
         UpdateCardSurface {
             Column {
-                CardHeader(title = "Updating to v${s.info.versionName}", subtitle = "Downloading the update…")
+                CardHeader(title = stringResource(R.string.update_updating_to, s.info.versionName), subtitle = stringResource(R.string.update_downloading))
                 Spacer(Modifier.height(14.dp))
                 if (s.total > 0) {
                     LinearProgressIndicator(
@@ -310,13 +312,13 @@ private fun UpdateDownloadCard(s: DownloadState.Downloading) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(6.dp), color = UpdateGreen, trackColor = NeutralButton)
                 }
                 Spacer(Modifier.height(6.dp))
-                val done = fmtSize(s.bytes).ifEmpty { "0 MB" }
-                val of = if (s.total > 0) " of ${fmtSize(s.total)}" else ""
-                val speed = if (s.bytesPerSec > 0) " · ${fmtSize(s.bytesPerSec)}/s" else ""
+                val done = fmtSize(s.bytes).ifEmpty { stringResource(R.string.update_zero_mb) }
+                val of = if (s.total > 0) stringResource(R.string.update_download_of, fmtSize(s.total)) else ""
+                val speed = if (s.bytesPerSec > 0) stringResource(R.string.update_download_speed, fmtSize(s.bytesPerSec)) else ""
                 Text(done + of + speed, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                    CardButton("Cancel", NeutralButton, MaterialTheme.colorScheme.onSurface, { UpdateManager.cancelDownload() })
+                    CardButton(stringResource(R.string.update_cancel), NeutralButton, MaterialTheme.colorScheme.onSurface, { UpdateManager.cancelDownload() })
                 }
             }
         }
@@ -328,11 +330,11 @@ private fun UpdateFailedCard(s: DownloadState.Failed, onRetry: () -> Unit, onRel
     Dialog(onDismissRequest = onClose) {
         UpdateCardSurface {
             Column {
-                CardHeader(title = "Update to v${s.info.versionName} failed", subtitle = s.reason, tint = MaterialTheme.colorScheme.error)
+                CardHeader(title = stringResource(R.string.update_failed_title, s.info.versionName), subtitle = s.reason, tint = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CardButton("Release page", NeutralButton, MaterialTheme.colorScheme.onSurface, onReleasePage, Modifier.weight(1f))
-                    CardButton("Retry", UpdateGreen, Color.White, onRetry, Modifier.weight(1f))
+                    CardButton(stringResource(R.string.update_release_page), NeutralButton, MaterialTheme.colorScheme.onSurface, onReleasePage, Modifier.weight(1f))
+                    CardButton(stringResource(R.string.update_retry), UpdateGreen, Color.White, onRetry, Modifier.weight(1f))
                 }
             }
         }

@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,6 +71,7 @@ import com.ghostnex.compose.outlinedMenuCard
 import com.ghostnex.deck.DeckBridge
 import com.ghostnex.features.ColorPickerDialog
 import com.ghostnex.features.NewTermuxColorTheme
+import com.ghostnex.termux.R
 import com.ghostnex.features.NewTermuxSettings
 import com.ghostnex.features.NewTermuxTheme
 
@@ -102,9 +104,43 @@ private fun ThemePickerScreen(onBack: () -> Unit) {
     var portraitLayout by remember { mutableStateOf(NewTermuxSettings.getLayout(context, false)) }
     var landscapeLayout by remember { mutableStateOf(NewTermuxSettings.getLayout(context, true)) }
     val hasSecondScreen = remember { DeckBridge.hasSecondaryDisplay(context) }
-    val landscapeOptions = remember(hasSecondScreen) {
-        if (hasSecondScreen) LAYOUT_OPTIONS + (NewTermuxSettings.LAYOUT_DUAL_SCREEN to "Dual screen") else LAYOUT_OPTIONS
-    }
+    // Labels hoisted: the option/key lists below are built from resources
+    // (the old top-level LAYOUT_OPTIONS / CORE_KEYS / ALL_KEYS held literals).
+    val layoutStandard = stringResource(R.string.theme_layout_standard)
+    val layoutStatusLine = stringResource(R.string.theme_layout_status_line)
+    val layoutDualScreen = stringResource(R.string.theme_layout_dual_screen)
+    val layoutOptions = listOf(
+        NewTermuxSettings.LAYOUT_STANDARD to layoutStandard,
+        NewTermuxSettings.LAYOUT_STATUS_LINE to layoutStatusLine,
+    )
+    val landscapeOptions =
+        if (hasSecondScreen) layoutOptions + (NewTermuxSettings.LAYOUT_DUAL_SCREEN to layoutDualScreen) else layoutOptions
+    val coreKeys = listOf(
+        "background" to stringResource(R.string.theme_color_background),
+    "foreground" to stringResource(R.string.theme_color_foreground),
+    "cursor" to stringResource(R.string.theme_color_cursor)
+    )
+    val allKeys = listOf(
+        "background" to stringResource(R.string.theme_color_background),
+    "foreground" to stringResource(R.string.theme_color_foreground),
+    "cursor" to stringResource(R.string.theme_color_cursor),
+    "color0" to stringResource(R.string.theme_color_0),
+    "color1" to stringResource(R.string.theme_color_1),
+    "color2" to stringResource(R.string.theme_color_2),
+    "color3" to stringResource(R.string.theme_color_3),
+    "color4" to stringResource(R.string.theme_color_4),
+    "color5" to stringResource(R.string.theme_color_5),
+    "color6" to stringResource(R.string.theme_color_6),
+    "color7" to stringResource(R.string.theme_color_7),
+    "color8" to stringResource(R.string.theme_color_8),
+    "color9" to stringResource(R.string.theme_color_9),
+    "color10" to stringResource(R.string.theme_color_10),
+    "color11" to stringResource(R.string.theme_color_11),
+    "color12" to stringResource(R.string.theme_color_12),
+    "color13" to stringResource(R.string.theme_color_13),
+    "color14" to stringResource(R.string.theme_color_14),
+    "color15" to stringResource(R.string.theme_color_15)
+    )
     var overflowOpen by remember { mutableStateOf(false) }
 
     // Custom-theme editor state
@@ -119,18 +155,18 @@ private fun ThemePickerScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Themes & Colors") },
+                title = { Text(stringResource(R.string.theme_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.theme_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { overflowOpen = true }) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = "More")
+                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.theme_more))
                     }
                     DropdownMenu(expanded = overflowOpen, onDismissRequest = { overflowOpen = false }, modifier = Modifier.outlinedMenuCard()) {
-                        DropdownMenuItem(text = { Text("Custom Theme") }, onClick = { overflowOpen = false; showScope = true })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.theme_custom_theme_menu)) }, onClick = { overflowOpen = false; showScope = true })
                     }
                 },
             )
@@ -143,17 +179,17 @@ private fun ThemePickerScreen(onBack: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader("Layout") }
+            item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader(stringResource(R.string.theme_section_layout)) }
 
             item(span = { GridItemSpan(maxLineSpan) }) {
-                LayoutChoiceRow("Portrait", LAYOUT_OPTIONS, portraitLayout, activeAccent) {
+                LayoutChoiceRow(stringResource(R.string.theme_portrait), layoutOptions, portraitLayout, activeAccent) {
                     NewTermuxSettings.setLayout(context, false, it)
                     portraitLayout = it
                 }
             }
 
             item(span = { GridItemSpan(maxLineSpan) }) {
-                LayoutChoiceRow("Landscape", landscapeOptions, landscapeLayout, activeAccent) {
+                LayoutChoiceRow(stringResource(R.string.theme_landscape), landscapeOptions, landscapeLayout, activeAccent) {
                     NewTermuxSettings.setLayout(context, true, it)
                     landscapeLayout = it
                 }
@@ -161,17 +197,15 @@ private fun ThemePickerScreen(onBack: () -> Unit) {
 
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
-                    "Status line: one line at the bottom with session tabs and the toolbar buttons, " +
-                        "instead of the toolbar and session previews on top." +
-                        (if (hasSecondScreen) " Dual screen: only the terminal on this screen; sessions, " +
-                            "commands, keys and a scroll pad on the second screen." else ""),
+                    stringResource(R.string.theme_status_line_desc) +
+                        (if (hasSecondScreen) stringResource(R.string.theme_dual_screen_desc) else ""),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
-            item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader("Terminal Theme") }
+            item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader(stringResource(R.string.theme_section_terminal_theme)) }
 
             items(terminalKeys, key = { it }) { key ->
                 TerminalThemeCard(
@@ -185,7 +219,7 @@ private fun ThemePickerScreen(onBack: () -> Unit) {
                 )
             }
 
-            item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader("Accent Color") }
+            item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader(stringResource(R.string.theme_section_accent_color)) }
 
             items(accentColors, key = { it }) { color ->
                 AccentSwatch(
@@ -206,7 +240,7 @@ private fun ThemePickerScreen(onBack: () -> Unit) {
                     color = if (customActive) activeAccent else 0xFF666666.toInt(),
                     active = customActive,
                     isCustomSlot = true,
-                    label = "Custom…",
+                    label = stringResource(R.string.theme_custom_accent),
                     onClick = {
                         ColorPickerDialog(context)
                             .setInitialColor(NewTermuxTheme.getAccentColor(context))
@@ -225,22 +259,22 @@ private fun ThemePickerScreen(onBack: () -> Unit) {
     if (showScope) {
         AlertDialog(
             onDismissRequest = { showScope = false },
-            title = { Text("Custom Theme Scope") },
+            title = { Text(stringResource(R.string.theme_custom_scope_title)) },
             text = {
                 Column {
                     DropdownMenuItem(
-                        text = { Text("Core 3  (Background, Foreground, Cursor)") },
-                        onClick = { showScope = false; editorKeys = CORE_KEYS },
+                        text = { Text(stringResource(R.string.theme_scope_core3)) },
+                        onClick = { showScope = false; editorKeys = coreKeys },
                     )
                     MenuItemDivider()
                     DropdownMenuItem(
-                        text = { Text("All 18 terminal colors") },
-                        onClick = { showScope = false; editorKeys = ALL_KEYS },
+                        text = { Text(stringResource(R.string.theme_scope_all18)) },
+                        onClick = { showScope = false; editorKeys = allKeys },
                     )
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { showScope = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showScope = false }) { Text(stringResource(R.string.theme_cancel)) } },
         )
     }
 
@@ -256,11 +290,6 @@ private fun ThemePickerScreen(onBack: () -> Unit) {
         )
     }
 }
-
-private val LAYOUT_OPTIONS = listOf(
-    NewTermuxSettings.LAYOUT_STANDARD to "Standard",
-    NewTermuxSettings.LAYOUT_STATUS_LINE to "Status line",
-)
 
 @Composable
 private fun LayoutChoiceRow(
@@ -461,7 +490,7 @@ private fun CustomThemeEditorDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Custom Theme") },
+        title = { Text(stringResource(R.string.theme_custom_theme_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 keys.forEach { (key, label) ->
@@ -489,8 +518,8 @@ private fun CustomThemeEditorDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onApply(colorMap.toMap()) }) { Text("Apply") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onApply(colorMap.toMap()) }) { Text(stringResource(R.string.theme_apply)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.theme_cancel)) } },
     )
 }
 
@@ -543,30 +572,3 @@ private fun buildThemeContent(baseContent: String?, colorMap: Map<String, Int>):
     }
 }
 
-private val CORE_KEYS = listOf(
-    "background" to "Background",
-    "foreground" to "Foreground",
-    "cursor" to "Cursor",
-)
-
-private val ALL_KEYS = listOf(
-    "background" to "Background",
-    "foreground" to "Foreground",
-    "cursor" to "Cursor",
-    "color0" to "Color 0 (Black)",
-    "color1" to "Color 1 (Red)",
-    "color2" to "Color 2 (Green)",
-    "color3" to "Color 3 (Yellow)",
-    "color4" to "Color 4 (Blue)",
-    "color5" to "Color 5 (Magenta)",
-    "color6" to "Color 6 (Cyan)",
-    "color7" to "Color 7 (White)",
-    "color8" to "Color 8 (Bright Black)",
-    "color9" to "Color 9 (Bright Red)",
-    "color10" to "Color 10 (Bright Green)",
-    "color11" to "Color 11 (Bright Yellow)",
-    "color12" to "Color 12 (Bright Blue)",
-    "color13" to "Color 13 (Bright Magenta)",
-    "color14" to "Color 14 (Bright Cyan)",
-    "color15" to "Color 15 (Bright White)",
-)

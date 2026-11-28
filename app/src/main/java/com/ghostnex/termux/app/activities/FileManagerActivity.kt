@@ -47,10 +47,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.ghostnex.compose.MenuItemDivider
+import com.ghostnex.termux.R
 import com.ghostnex.compose.NewTermuxComposeTheme
 import com.ghostnex.compose.outlinedMenuCard
 import com.termux.shared.termux.TermuxConstants
@@ -84,6 +86,11 @@ private val TEXT_EXTENSIONS = setOf(
 @Composable
 private fun FileManagerScreen(onExit: () -> Unit) {
     val context = LocalContext.current
+    // Option-menu labels, hoisted: they double as the `when` keys below.
+    val actionEdit = stringResource(R.string.filemgr_action_edit)
+    val actionShare = stringResource(R.string.filemgr_action_share)
+    val actionCopyPath = stringResource(R.string.filemgr_action_copy_path)
+    val actionDelete = stringResource(R.string.filemgr_action_delete)
     var currentDir by remember { mutableStateOf(File(TermuxConstants.TERMUX_HOME_DIR_PATH)) }
     var refreshKey by remember { mutableIntStateOf(0) }
     val files = remember(currentDir, refreshKey) { listDir(currentDir) }
@@ -115,20 +122,20 @@ private fun FileManagerScreen(onExit: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("File Manager") },
+                title = { Text(stringResource(R.string.filemgr_title)) },
                 navigationIcon = {
                     IconButton(onClick = { navigateUpOrExit() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Up")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.filemgr_up))
                     }
                 },
                 actions = {
                     IconButton(onClick = { overflowOpen = true }) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = "More")
+                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.filemgr_more))
                     }
                     DropdownMenu(expanded = overflowOpen, onDismissRequest = { overflowOpen = false }, modifier = Modifier.outlinedMenuCard()) {
-                        DropdownMenuItem(text = { Text("New File") }, onClick = { overflowOpen = false; newFileDialog = true })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.filemgr_new_file)) }, onClick = { overflowOpen = false; newFileDialog = true })
                         MenuItemDivider()
-                        DropdownMenuItem(text = { Text("New Folder") }, onClick = { overflowOpen = false; newFolderDialog = true })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.filemgr_new_folder)) }, onClick = { overflowOpen = false; newFolderDialog = true })
                     }
                 },
             )
@@ -150,7 +157,7 @@ private fun FileManagerScreen(onExit: () -> Unit) {
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text("Empty folder", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.filemgr_empty_folder), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -176,13 +183,13 @@ private fun FileManagerScreen(onExit: () -> Unit) {
     // --- Text editor ---
     editorFile?.let { file ->
         if (file.length() > MAX_TEXT_SIZE) {
-            Toast.makeText(context, "File too large to edit in-app", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.filemgr_too_large), Toast.LENGTH_SHORT).show()
             editorFile = null
         } else {
             TextEditorDialog(
                 file = file,
                 onDismiss = { editorFile = null },
-                onSaved = { editorFile = null; Toast.makeText(context, "Saved", Toast.LENGTH_SHORT).show() },
+                onSaved = { editorFile = null; Toast.makeText(context, context.getString(R.string.filemgr_saved), Toast.LENGTH_SHORT).show() },
                 onError = { msg -> Toast.makeText(context, msg, Toast.LENGTH_LONG).show() },
             )
         }
@@ -191,8 +198,8 @@ private fun FileManagerScreen(onExit: () -> Unit) {
     // --- File options ---
     optionsFile?.let { file ->
         val actions = buildList {
-            if (isTextFile(file)) add("Edit")
-            add("Share"); add("Copy path"); add("Delete")
+            if (isTextFile(file)) add(actionEdit)
+            add(actionShare); add(actionCopyPath); add(actionDelete)
         }
         AlertDialog(
             onDismissRequest = { optionsFile = null },
@@ -204,17 +211,17 @@ private fun FileManagerScreen(onExit: () -> Unit) {
                         DropdownMenuItem(text = { Text(action) }, onClick = {
                             optionsFile = null
                             when (action) {
-                                "Edit" -> editorFile = file
-                                "Share" -> shareFile(context, file)
-                                "Copy path" -> copyPath(context, file)
-                                "Delete" -> deleteFile = file
+                                actionEdit -> editorFile = file
+                                actionShare -> shareFile(context, file)
+                                actionCopyPath -> copyPath(context, file)
+                                actionDelete -> deleteFile = file
                             }
                         })
                     }
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { optionsFile = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { optionsFile = null }) { Text(stringResource(R.string.filemgr_cancel)) } },
         )
     }
 
@@ -222,34 +229,34 @@ private fun FileManagerScreen(onExit: () -> Unit) {
     deleteFile?.let { file ->
         AlertDialog(
             onDismissRequest = { deleteFile = null },
-            title = { Text("Delete") },
-            text = { Text("Delete \"${file.name}\"?") },
+            title = { Text(stringResource(R.string.filemgr_delete_title)) },
+            text = { Text(stringResource(R.string.filemgr_delete_message, file.name)) },
             confirmButton = {
                 TextButton(onClick = {
                     val ok = deleteRecursive(file)
                     deleteFile = null
-                    if (ok) { refresh(); Toast.makeText(context, "Deleted", Toast.LENGTH_SHORT).show() }
-                    else Toast.makeText(context, "Delete failed", Toast.LENGTH_SHORT).show()
-                }) { Text("Delete") }
+                    if (ok) { refresh(); Toast.makeText(context, context.getString(R.string.filemgr_deleted), Toast.LENGTH_SHORT).show() }
+                    else Toast.makeText(context, context.getString(R.string.filemgr_delete_failed), Toast.LENGTH_SHORT).show()
+                }) { Text(stringResource(R.string.filemgr_action_delete)) }
             },
-            dismissButton = { TextButton(onClick = { deleteFile = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { deleteFile = null }) { Text(stringResource(R.string.filemgr_cancel)) } },
         )
     }
 
     // --- New file ---
     if (newFileDialog) {
         NameEntryDialog(
-            title = "New File",
-            hint = "filename.txt",
+            title = stringResource(R.string.filemgr_new_file),
+            hint = stringResource(R.string.filemgr_new_file_hint),
             onDismiss = { newFileDialog = false },
             onConfirm = { name ->
                 newFileDialog = false
                 val f = File(currentDir, name)
                 try {
                     if (f.createNewFile()) refresh()
-                    else Toast.makeText(context, "File already exists", Toast.LENGTH_SHORT).show()
+                    else Toast.makeText(context, context.getString(R.string.filemgr_file_exists), Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
-                    Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.filemgr_error, e.message), Toast.LENGTH_SHORT).show()
                 }
             },
         )
@@ -258,14 +265,14 @@ private fun FileManagerScreen(onExit: () -> Unit) {
     // --- New folder ---
     if (newFolderDialog) {
         NameEntryDialog(
-            title = "New Folder",
-            hint = "folder-name",
+            title = stringResource(R.string.filemgr_new_folder),
+            hint = stringResource(R.string.filemgr_new_folder_hint),
             onDismiss = { newFolderDialog = false },
             onConfirm = { name ->
                 newFolderDialog = false
                 val f = File(currentDir, name)
                 if (f.mkdir()) refresh()
-                else Toast.makeText(context, "Could not create folder", Toast.LENGTH_SHORT).show()
+                else Toast.makeText(context, context.getString(R.string.filemgr_create_folder_failed), Toast.LENGTH_SHORT).show()
             },
         )
     }
@@ -286,7 +293,7 @@ private fun FileRow(file: File, onClick: () -> Unit, onLongClick: () -> Unit) {
         Column(modifier = Modifier.weight(1f)) {
             Text(file.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                if (isDir) "Folder" else formatSize(file.length()),
+                if (isDir) stringResource(R.string.filemgr_folder) else formatSize(file.length()),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -302,6 +309,7 @@ private fun TextEditorDialog(
     onError: (String) -> Unit,
 ) {
     var text by remember { mutableStateOf(readFile(file)) }
+    val saveFailedFormat = stringResource(R.string.filemgr_save_failed)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -318,11 +326,11 @@ private fun TextEditorDialog(
                     file.writeText(text)
                     onSaved()
                 } catch (e: Exception) {
-                    onError("Save failed: ${e.message}")
+                    onError(saveFailedFormat.format(e.message))
                 }
-            }) { Text("Save") }
+            }) { Text(stringResource(R.string.filemgr_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.filemgr_cancel)) } },
     )
 }
 
@@ -347,9 +355,9 @@ private fun NameEntryDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = { if (name.trim().isNotEmpty()) onConfirm(name.trim()) }) { Text("Create") }
+            TextButton(onClick = { if (name.trim().isNotEmpty()) onConfirm(name.trim()) }) { Text(stringResource(R.string.filemgr_create)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.filemgr_cancel)) } },
     )
 }
 
@@ -404,15 +412,15 @@ private fun shareFile(context: Context, file: File) {
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, "Share ${file.name}"))
+        context.startActivity(Intent.createChooser(intent, context.getString(R.string.filemgr_share_title, file.name)))
     } catch (e: Exception) {
         copyPath(context, file)
-        Toast.makeText(context, "Share unavailable, path copied", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.filemgr_share_unavailable), Toast.LENGTH_SHORT).show()
     }
 }
 
 private fun copyPath(context: Context, file: File) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     cm?.setPrimaryClip(ClipData.newPlainText("path", file.absolutePath))
-    Toast.makeText(context, "Path copied", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, context.getString(R.string.filemgr_path_copied), Toast.LENGTH_SHORT).show()
 }

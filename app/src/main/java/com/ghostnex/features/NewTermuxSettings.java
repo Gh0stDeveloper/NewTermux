@@ -28,6 +28,12 @@ public class NewTermuxSettings {
     public static final String KEY_KEEP_ALIVE_BACKGROUND     = "keep_alive_background";
     // Internal one-time gate: set once we have shown the battery-optimization nudge.
     public static final String KEY_BATTERY_OPT_PROMPTED      = "battery_opt_prompted";
+    // App language (Settings → Language). "" = follow the system language.
+    public static final String KEY_APP_LANGUAGE = "app_language";
+    public static final String APP_LANGUAGE_SYSTEM = "";
+    public static final String APP_LANGUAGE_ENGLISH = "en";
+    public static final String APP_LANGUAGE_SPANISH = "es";
+
     // Screen layout per orientation (String values below), set in Settings → Appearance.
     public static final String KEY_LAYOUT_PORTRAIT           = "layout_portrait";
     public static final String KEY_LAYOUT_LANDSCAPE          = "layout_landscape";
@@ -124,6 +130,14 @@ public class NewTermuxSettings {
      *  "Draw over other apps" permission, requested with a guided flow). Defaults OFF. */
     public static boolean isFloatingWindowOverlayEnabled(Context ctx) {
         return prefs(ctx).getBoolean(KEY_FLOATING_WINDOW_OVERLAY, false);
+    }
+
+    /** App language override: "" (system default), "en" or "es". */
+    public static String getAppLanguage(Context ctx) {
+        return prefs(ctx).getString(KEY_APP_LANGUAGE, APP_LANGUAGE_SYSTEM);
+    }
+    public static void setAppLanguage(Context ctx, String language) {
+        prefs(ctx).edit().putString(KEY_APP_LANGUAGE, language).apply();
     }
 
     // Screen layout for portrait or landscape. Defaults to the standard layout.
