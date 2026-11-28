@@ -1,6 +1,7 @@
 package com.ghostnex.termux.app;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
@@ -12,6 +13,7 @@ import android.content.ServiceConnection;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.view.ContextMenu;
@@ -34,6 +36,7 @@ import com.google.android.material.button.MaterialButton;
 
 import com.termux.shared.interact.GhostNexDialogs;
 
+import com.ghostnex.features.AiCliInstaller;
 import com.ghostnex.termux.BuildConfig;
 import com.ghostnex.termux.R;
 import com.ghostnex.termux.app.api.file.FileReceiverActivity;
@@ -101,6 +104,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.function.Consumer;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -233,11 +237,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private FloatingTerminalWindow mFloatingWindow;
     private View mSpeedDialContainer;
     private boolean mSpeedDialOpen = false;
+    // First-run permission assistant (GhostNex round 2, item 3): runs once,
+    // on a fresh install with no sessions, before the bootstrap. Restored
+    // step index when the activity is recreated mid-flow.
+    private FirstRunPermissionFlow mFirstRunPermissionFlow;
+    private int mFirstRunFlowRestoredStep;
     private boolean mStatusLineMode = false;
     private boolean mSystemBarsHidden = false;
     // Toolbar button layout params saved while the buttons live in the status line
     private final java.util.Map<Integer, ViewGroup.LayoutParams> mToolbarButtonParams = new java.util.HashMap<>();
     private static final int REQUEST_RECORD_AUDIO = 201;
+    // API 33+ (targetSdk 35): runtime permission for notifications. The foreground
+    // service notification is exempt, but crash-report and plugin-error
+    // notifications are silently dropped without it.
+    private static final int REQUEST_POST_NOTIFICATIONS = 3000;
 
     // SAF launchers for Export Screen and Make Script
     private ActivityResultLauncher<String> mScreenExportSaver;
@@ -267,8 +280,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Logger.logDebug(LOG_TAG, "onCreate");
         mIsOnResumeAfterOnCreate = true;
 
-        if (savedInstanceState != null)
+        if (savedInstanceState != null) {
             mIsActivityRecreated = savedInstanceState.getBoolean(ARG_ACTIVITY_RECREATED, false);
+            mFirstRunFlowRestoredStep = savedInstanceState.getInt(FirstRunPermissionFlow.KEY_SAVED_STEP_INDEX, 0);
+        }
 
         // Delete ReportInfo serialized object files from cache older than 14 days
         ReportActivity.deleteReportInfoFilesOlderThanXDays(this, 14, false);
@@ -383,6 +398,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         // Update notice overlay (pill, highlights dialog, download card)
         UpdateUi.attach(this);
+
+        // API 33+: ask once for the notification permission so crash-report and
+        // plugin-error notifications are not silently dropped. No-op if granted
+        // or on older Android. The result needs no handling: if denied, those
+        // notifications simply do not show.
+        requestNotificationPermission();
     }
 
     @Override
@@ -459,7 +480,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // One-time nudge to allowlist GhostNex Termux from battery optimization / Doze, so the keep-alive
         // foreground service actually survives backgrounding. Gated: only shows if keep-alive is on,
         // we are not already exempt, and we have not asked before.
-        maybePromptBatteryOptimization();
+        // Suppressed while the first-run permission flow is pending: the
+        // flow owns the battery step (item 3) and would otherwise double-prompt.
+        if (mFirstRunPermissionFlow == null || !mFirstRunPermissionFlow.isPending())
+            maybePromptBatteryOptimization();
+        if (mFirstRunPermissionFlow != null)
+            mFirstRunPermissionFlow.onResume();
 
         // Run any command injected by Settings (e.g. "pkg install zsh\n")
         String pendingCmd = com.ghostnex.features.NewTermuxSettings.getPendingCommand(this);
@@ -487,6 +513,33 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Mark as prompted up front so this only ever appears once, regardless of the user's choice.
         com.ghostnex.features.NewTermuxSettings.setBatteryOptPrompted(this, true);
 
+        // Fire-and-forget, as before: no result is awaited from the settings screen.
+        showBatteryOptimizationDialog(-1, allowed -> { /* no-op */ });
+    }
+
+    /**
+     * Shows the battery-optimization exemption dialog (same title/texts as
+     * {@link #maybePromptBatteryOptimization()}, built through GhostNexDialogs
+     * so it follows the user's accent color).
+     *
+     * @param requestCode request code used to open the exemption screen, or
+     *                    -1 to open it without awaiting a result (the
+     *                    one-time nudge behavior).
+     * @param onResolved runs exactly once with {@code true} when the user
+     *                   chose to open the system settings, {@code false}
+     *                   when they declined or dismissed the dialog. The
+     *                   first-run flow (item 3) uses this to resolve its
+     *                   battery step and to mark the prompt as shown.
+     */
+    void showBatteryOptimizationDialog(int requestCode, @NonNull Consumer<Boolean> onResolved) {
+        // Guard against double delivery (button + cancel can both fire on some devices).
+        boolean[] resolved = new boolean[]{false};
+        Consumer<Boolean> once = allowed -> {
+            if (resolved[0]) return;
+            resolved[0] = true;
+            onResolved.accept(allowed);
+        };
+
         // Battery-optimization nudge: built through GhostNexDialogs so it
         // follows the user's accent color (violet by default).
         androidx.appcompat.app.AlertDialog batteryDialog = GhostNexDialogs.materialBuilder(this)
@@ -494,12 +547,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .setMessage(R.string.battery_opt_prompt_message)
             .setPositiveButton(R.string.battery_opt_prompt_allow, (d, w) -> {
                 try {
-                    PermissionUtils.requestDisableBatteryOptimizations(this);
+                    PermissionUtils.requestDisableBatteryOptimizations(this, requestCode);
                 } catch (Exception e) {
                     Logger.logError(LOG_TAG, "Failed to request battery optimization exemption: " + e);
                 }
+                once.accept(true);
             })
-            .setNegativeButton(R.string.battery_opt_prompt_later, null)
+            .setNegativeButton(R.string.battery_opt_prompt_later, (d, w) -> once.accept(false))
+            .setOnCancelListener(d -> once.accept(false))
             .show();
         // A custom (non-preset) accent has no static overlay: tint the
         // buttons with the exact color now that they exist.
@@ -656,6 +711,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         super.onSaveInstanceState(savedInstanceState);
         saveTerminalToolbarTextInput(savedInstanceState);
         savedInstanceState.putBoolean(ARG_ACTIVITY_RECREATED, true);
+        if (mFirstRunPermissionFlow != null)
+            mFirstRunPermissionFlow.onSaveInstanceState(savedInstanceState);
     }
 
 
@@ -678,7 +735,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         if (mTermuxService.isTermuxSessionsEmpty()) {
             if (mIsVisible) {
-                TermuxInstaller.setupBootstrapIfNeeded(TermuxActivity.this, () -> {
+                Runnable onBootstrapDone = () -> {
                     if (mTermuxService == null) return; // Activity might have been destroyed.
                     try {
                         boolean launchFailsafe = false;
@@ -689,7 +746,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     } catch (WindowManager.BadTokenException e) {
                         // Activity finished - ignore.
                     }
-                });
+                };
+                // Fresh install: run storage -> battery -> overlay -> bootstrap
+                // one step at a time (item 3) instead of firing the bootstrap
+                // (and the storage request below) unconditionally. Existing
+                // installs and the demo build keep the direct bootstrap call.
+                if (!BuildConfig.IS_DEMO && !NewTermuxSettings.wasFirstRunPermissionsDone(this)) {
+                    mFirstRunPermissionFlow = new FirstRunPermissionFlow(this, mFirstRunFlowRestoredStep);
+                    mFirstRunPermissionFlow.onFinish(onBootstrapDone);
+                    mFirstRunPermissionFlow.start();
+                } else {
+                    TermuxInstaller.setupBootstrapIfNeeded(TermuxActivity.this, onBootstrapDone);
+                }
             } else {
                 // The service connected while not in foreground - just bail out.
                 finishActivityIfNotFinishing();
@@ -728,7 +796,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Request storage permission on every launch; no-op if already granted.
         // Demo build: skip entirely — demo has no real filesystem, setupStorageSymlinks
         // would try to access /data/data/com.ghostnex.termux/ which the demo package cannot reach.
-        if (!BuildConfig.IS_DEMO) requestStoragePermission(false);
+        // Skipped while the first-run flow is pending: its storage step
+        // already owns the request (item 3).
+        if (!BuildConfig.IS_DEMO && (mFirstRunPermissionFlow == null || !mFirstRunPermissionFlow.isPending()))
+            requestStoragePermission(false);
     }
 
     @Override
@@ -1745,14 +1816,73 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mTermuxTerminalSessionActivityClient != null) {
                     mTermuxTerminalSessionActivityClient.addNewSession(false, label);
                     if (!c.isEmpty()) {
-                        final String finalCmd = c + "\n";
-                        mTerminalView.post(() -> {
-                            TerminalSession s = getCurrentSession();
-                            if (s != null) {
-                                byte[] finalBytes = finalCmd.getBytes();
-                                s.write(finalBytes, 0, finalBytes.length);
-                            }
-                        });
+                        // Item 8 (ronda 2): the drawer "Claude"/"Gemini"
+                        // buttons run CLIs that a clean install does not
+                        // have (the bootstrap ships no nodejs/npm), so
+                        // writing the command straight away would only
+                        // print "command not found". Detect the binary in
+                        // Java first — by the first token of the command,
+                        // not the button index, so renaming/reordering the
+                        // buttons keeps working — and offer to install it
+                        // before writing anything.
+                        final String command = c;
+                        final String cli = AiCliInstaller.cliForCommand(command);
+                        if (cli != null && !AiCliInstaller.isInstalled(cli)) {
+                            final boolean needNode = !AiCliInstaller.isNodeInstalled();
+                            final String displayName = AiCliInstaller.displayName(cli);
+                            AlertDialog installDialog = GhostNexDialogs.alertBuilder(TermuxActivity.this)
+                                .setTitle(getString(R.string.ai_cli_not_installed_title, displayName))
+                                .setMessage(getString(R.string.ai_cli_not_installed_message, displayName))
+                                .setPositiveButton(R.string.ai_cli_install, (d, w) -> {
+                                    // Visible install script, in order:
+                                    // Node.js from the official Termux repos
+                                    // (only if node/npm are missing), then
+                                    // the CLI from npm. The summary and the
+                                    // original command only run if the binary
+                                    // is actually there afterwards
+                                    // (command -v guard): a failed step
+                                    // leaves its error visible plus one
+                                    // short line, and never claims success.
+                                    // No retry loop. The CLI then runs its
+                                    // own first-run flow for sign-in/token;
+                                    // the app never asks for or stores tokens.
+                                    StringBuilder script = new StringBuilder();
+                                    for (String line : AiCliInstaller.installCommands(cli, needNode)) {
+                                        script.append(line).append("\n");
+                                    }
+                                    script.append("if command -v ").append(cli).append(" >/dev/null 2>&1; then\n");
+                                    script.append("echo \"").append(getString(R.string.ai_cli_install_done, displayName)).append("\"\n");
+                                    script.append("echo \"").append(getString(R.string.ai_cli_install_auth_hint, displayName, AiCliInstaller.apiKeyEnvVar(cli))).append("\"\n");
+                                    script.append(command).append("\n");
+                                    script.append("else\n");
+                                    script.append("echo \"").append(getString(R.string.ai_cli_install_failed)).append("\"\n");
+                                    script.append("fi\n");
+                                    final String scriptText = script.toString();
+                                    mTerminalView.post(() -> {
+                                        TerminalSession s = getCurrentSession();
+                                        if (s != null) {
+                                            byte[] bytes = scriptText.getBytes();
+                                            s.write(bytes, 0, bytes.length);
+                                        }
+                                    });
+                                })
+                                // "Just open terminal": keep the empty
+                                // session, write nothing.
+                                .setNeutralButton(R.string.ai_cli_terminal_only, null)
+                                // "Cancel": dismiss, session stays empty.
+                                .setNegativeButton(R.string.ai_cli_cancel, null)
+                                .show();
+                            GhostNexDialogs.tintButtons(installDialog, TermuxActivity.this);
+                        } else {
+                            final String finalCmd = c + "\n";
+                            mTerminalView.post(() -> {
+                                TerminalSession s = getCurrentSession();
+                                if (s != null) {
+                                    byte[] finalBytes = finalCmd.getBytes();
+                                    s.write(finalBytes, 0, finalBytes.length);
+                                }
+                            });
+                        }
                     }
                 }
             });
@@ -2103,6 +2233,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * if targeting targetSdkVersion 30 (android 11) and running on sdk 30 (android 11) and higher.
      */
     public void requestStoragePermission(boolean isPermissionCallback) {
+        requestStoragePermissionFrom(this, isPermissionCallback);
+    }
+
+    /**
+     * Storage-permission request usable from any Activity (e.g. the
+     * Settings "Grant Storage Permission" row, item 4, whose activity is
+     * not a TermuxActivity). Same behavior as
+     * {@link #requestStoragePermission(boolean)}: asks for the legacy
+     * permission (code 1000) when missing, sets the ~/storage symlinks up
+     * when granted, and toasts the outcome on the callback pass. The
+     * caller forwards code 1000 from its onRequestPermissionsResult() /
+     * onActivityResult() back here with {@code isPermissionCallback=true}.
+     */
+    public static void requestStoragePermissionFrom(Activity activity, boolean isPermissionCallback) {
         new Thread() {
             @Override
             public void run() {
@@ -2111,19 +2255,34 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
                 // If permission is granted, then also setup storage symlinks.
                 if(PermissionUtils.checkAndRequestLegacyOrManageExternalStoragePermission(
-                    TermuxActivity.this, requestCode, !isPermissionCallback)) {
+                    activity, requestCode, !isPermissionCallback)) {
                     if (isPermissionCallback)
-                        Logger.logInfoAndShowToast(TermuxActivity.this, LOG_TAG,
-                            getString(com.termux.shared.R.string.msg_storage_permission_granted_on_request));
+                        Logger.logInfoAndShowToast(activity, LOG_TAG,
+                            activity.getString(com.termux.shared.R.string.msg_storage_permission_granted_on_request));
 
-                    TermuxInstaller.setupStorageSymlinks(TermuxActivity.this);
+                    TermuxInstaller.setupStorageSymlinks(activity);
                 } else {
                     if (isPermissionCallback)
-                        Logger.logInfoAndShowToast(TermuxActivity.this, LOG_TAG,
-                            getString(com.termux.shared.R.string.msg_storage_permission_not_granted_on_request));
+                        Logger.logInfoAndShowToast(activity, LOG_TAG,
+                            activity.getString(com.termux.shared.R.string.msg_storage_permission_not_granted_on_request));
                 }
             }
         }.start();
+    }
+
+    /**
+     * Request {@link Manifest.permission#POST_NOTIFICATIONS} on API 33+, where it is a
+     * runtime permission (required since targetSdk 33). The foreground service
+     * notification is exempt, but crash-report and plugin-error notifications are
+     * silently discarded without it. Fire-and-forget: no onRequestPermissionsResult
+     * handling, since a denial only means those notifications do not show.
+     */
+    private void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED) return;
+        ActivityCompat.requestPermissions(this,
+            new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQUEST_POST_NOTIFICATIONS);
     }
 
     @Override
@@ -2132,6 +2291,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Logger.logVerbose(LOG_TAG, "onActivityResult: requestCode: " + requestCode + ", resultCode: "  + resultCode + ", data: "  + IntentUtils.getIntentString(data));
         if (!BuildConfig.IS_DEMO && requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) {
             requestStoragePermission(true);
+            if (mFirstRunPermissionFlow != null)
+                mFirstRunPermissionFlow.onActivityResult(requestCode);
+        } else if (requestCode == PermissionUtils.REQUEST_GRANT_DISPLAY_OVER_OTHER_APPS_PERMISSION) {
+            // Overlay settings screen (item 4): re-checks the permission,
+            // opens the overlay if granted, reverts the pref + offers the
+            // in-app window if denied. Also resolves the first-run flow's
+            // overlay step when it is pending.
+            FloatingWindowOverlay.onOverlayPermissionResult(TermuxActivity.this);
+            if (mFirstRunPermissionFlow != null)
+                mFirstRunPermissionFlow.onActivityResult(requestCode);
+        } else if (requestCode == FirstRunPermissionFlow.REQUEST_BATTERY_OPTIMIZATION) {
+            if (mFirstRunPermissionFlow != null)
+                mFirstRunPermissionFlow.onActivityResult(requestCode);
         }
     }
 
@@ -2141,6 +2313,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Logger.logVerbose(LOG_TAG, "onRequestPermissionsResult: requestCode: " + requestCode + ", permissions: "  + Arrays.toString(permissions) + ", grantResults: "  + Arrays.toString(grantResults));
         if (!BuildConfig.IS_DEMO && requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) {
             requestStoragePermission(true);
+            if (mFirstRunPermissionFlow != null)
+                mFirstRunPermissionFlow.onRequestPermissionsResult(requestCode, permissions, grantResults);
         } else if (requestCode == REQUEST_RECORD_AUDIO) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 if (mSpeechInputManager != null) mSpeechInputManager.startListening();
@@ -2268,7 +2442,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         intentFilter.addAction(TERMUX_ACTIVITY.ACTION_RELOAD_STYLE);
         intentFilter.addAction(TERMUX_ACTIVITY.ACTION_REQUEST_PERMISSIONS);
 
-        registerReceiver(mTermuxActivityBroadcastReceiver, intentFilter);
+        // API 33+: context-registered receivers must declare exported status, otherwise
+        // release builds throw SecurityException. This receiver only handles app-internal
+        // actions (crash notify, style reload, permission requests), so NOT_EXPORTED.
+        // (Plugins share the app's sharedUserId/UID, so they can still send to it.)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(mTermuxActivityBroadcastReceiver, intentFilter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(mTermuxActivityBroadcastReceiver, intentFilter);
+        }
     }
 
     private void unregisterTermuxActivityBroadcastReceiver() {

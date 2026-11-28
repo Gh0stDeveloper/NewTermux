@@ -251,7 +251,7 @@
 
     <!-- Floating window overlay permission -->
     <string name="floating_window_permission_title">Ventana flotante sobre otras apps</string>
-    <string name="floating_window_permission_message">Para mantener visible la miniterminal mientras usas otras apps, permite que GhostNex Termux pueda \"Mostrar sobre otras apps\".\n\nEn la siguiente pantalla, activa el permiso y vuelve: la ventana flotante se abrirá desde el menú +.\n\nSin él, la ventana flotante solo funciona dentro de GhostNex Termux.</string>
+    <string name="floating_window_permission_message">Para mantener visible la miniterminal mientras usas otras apps, permite que GhostNex Termux pueda \"Mostrar sobre otras apps\".\n\nEn la siguiente pantalla, activa el permiso y vuelve: la ventana flotante se abrirá automáticamente.\n\nSin él, la ventana flotante solo funciona dentro de GhostNex Termux.</string>
     <string name="floating_window_permission_open_settings">Abrir ajustes</string>
     <string name="floating_window_permission_use_in_app">Usar ventana en la app</string>
     <string name="floating_window_permission_cancel">Cancelar</string>
@@ -422,5 +422,16 @@
     <string name="settings_key_logging_summary">Registrar eventos de teclas (detallado)</string>
     <string name="settings_plugin_errors_title">Notificaciones de errores de complementos</string>
     <string name="settings_crash_reports_title">Notificaciones de informes de fallos</string>
+    <!-- Ítem 8 (ronda 2): oferta de instalación del CLI "Claude"/"Gemini" del drawer.
+         %1$s = nombre del CLI ("Claude Code" / "Gemini CLI"),
+         %2$s = variable del token de API ("ANTHROPIC_API_KEY" / "GEMINI_API_KEY"). -->
+    <string name="ai_cli_not_installed_title">%1$s no está instalado</string>
+    <string name="ai_cli_not_installed_message">Para ejecutar %1$s se descargará Node.js (si falta) y el CLI desde su origen oficial (unos 50-100 MB). Se necesita internet.\n\nDespués de instalarlo, el CLI te pedirá iniciar sesión o indicar tu token de API. La app no guarda ningún token.</string>
+    <string name="ai_cli_install">Instalar</string>
+    <string name="ai_cli_terminal_only">Solo abrir terminal</string>
+    <string name="ai_cli_cancel">Cancelar</string>
+    <string name="ai_cli_install_done">%1$s instalado correctamente.</string>
+    <string name="ai_cli_install_auth_hint">Ahora te pedirá iniciar sesión, o puedes definir antes %2$s en ~/.zshrc: export %2$s=TU_CLAVE.</string>
+    <string name="ai_cli_install_failed">La instalación falló. Revisa el error de arriba e inténtalo de nuevo.</string>
 
 </resources>
