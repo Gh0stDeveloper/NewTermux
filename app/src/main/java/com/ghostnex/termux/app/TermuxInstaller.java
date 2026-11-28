@@ -403,10 +403,35 @@ public final class TermuxInstaller {
                     // targets were patched when the file was read in step 4).
                     // Link locations are relative to the app data dir root, which
                     // is the patched $PREFIX.
+                    // NOTE: the link paths in SYMLINKS.txt start with "./" (e.g.
+                    // "./lib/libreadline.so"), and 50 of them live under ./lib/,
+                    // whose parent is the "<data>/lib" symlink (created in step 6,
+                    // pointing at "files/bootstrap-lib"). FileUtils.createDirectoryFile()
+                    // does NOT follow symlinks, so validating the lexical parent
+                    // ("<data>/./lib") fails with error 154 ("Non-directory file
+                    // found") and the install aborts before creating the lib
+                    // symlinks — including libreadline.so.8, so bash cannot start.
+                    // Canonicalize the link path first: this resolves "./" and
+                    // follows the layout symlinks to the real directory
+                    // (files/bootstrap-lib), so the parent-dir check sees a real
+                    // directory. The symlink is then created at the canonical
+                    // path, which names the same file the lexical path would
+                    // resolve to. The "<data>/lib" symlink itself is kept: $PREFIX/lib
+                    // holds more than .so files (dpkg, apt, terminfo, pkgconfig,
+                    // locale, ...), which the userspace accesses by path, and the
+                    // failsafe shell relies on RUNPATH through it.
+                    String canonicalAppDataDirPath = appDataDir.getCanonicalPath();
                     for (Pair<String, String> symlink : symlinks) {
-                        String linkPath = new File(appDataDir, symlink.second).getAbsolutePath();
+                        File linkFile = new File(appDataDir, symlink.second).getCanonicalFile();
+                        String linkPath = linkFile.getAbsolutePath();
 
-                        error = ensureDirectoryExists(new File(linkPath).getParentFile());
+                        // Safety: the canonical link must stay inside the app data
+                        // dir. If a layout symlink pointed elsewhere, fail loudly
+                        // instead of writing a link outside our data dir.
+                        if (!linkPath.startsWith(canonicalAppDataDirPath + File.separator))
+                            throw new RuntimeException("Symlink \"" + symlink.second + "\" resolves outside the app data directory: \"" + linkPath + "\"");
+
+                        error = ensureDirectoryExists(linkFile.getParentFile());
                         if (error != null) {
                             showBootstrapErrorDialog(activity, whenDone, Error.getErrorMarkdownString(error));
                             return;
