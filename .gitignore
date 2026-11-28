@@ -38,7 +38,7 @@ local.properties
 ehthumbs.db
 Thumbs.db
 
-# NewTermux additions
+# GhostNex Termux additions
 *.keystore
 *.jks
 local.properties

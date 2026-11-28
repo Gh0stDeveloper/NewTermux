@@ -133,7 +133,7 @@
             android:theme="@style/Theme.NewTermux" />
 
         <activity
-            android:name=".shared.activities.ReportActivity"
+            android:name="com.termux.shared.activities.ReportActivity"
             android:theme="@style/Theme.MarkdownViewActivity.DayNight"
             android:documentLaunchMode="intoExisting" />
 
@@ -219,7 +219,7 @@
         </receiver>
 
         <receiver
-            android:name=".shared.activities.ReportActivity$ReportActivityBroadcastReceiver"
+            android:name="com.termux.shared.activities.ReportActivity$ReportActivityBroadcastReceiver"
             android:exported="false" />
 
 
@@ -272,7 +272,7 @@
 
         <!-- In-app updater: serves the downloaded APK to the package installer -->
         <provider
-            android:name="com.newtermux.update.UpdateFileProvider"
+            android:name="com.ghostnex.update.UpdateFileProvider"
             android:authorities="${applicationId}.updates"
             android:exported="false"
             android:grantUriPermissions="true">

@@ -15,7 +15,7 @@ ext {
 }
 
 android {
-    namespace "com.termux"
+    namespace "com.ghostnex.termux"
 
     compileSdkVersion project.properties.compileSdkVersion.toInteger()
     ndkVersion = System.getenv("JITPACK_NDK_VERSION") ?: project.properties.ndkVersion
@@ -45,23 +45,23 @@ android {
     defaultConfig {
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        versionCode 31
-        versionName "2.0.2"
+        versionCode 1
+        versionName "1.0.0"
 
         if (appVersionName) versionName = appVersionName
         validateVersionName(versionName)
 
         buildConfigField "String", "TERMUX_PACKAGE_VARIANT", "\"" + project.ext.packageVariant + "\"" // Used by TermuxApplication class
 
-        applicationId "com.termux"
-        manifestPlaceholders.TERMUX_PACKAGE_NAME = "com.termux"
-        manifestPlaceholders.TERMUX_APP_NAME = "NewTermux"
-        manifestPlaceholders.TERMUX_API_APP_NAME = "Termux:API"
-        manifestPlaceholders.TERMUX_BOOT_APP_NAME = "Termux:Boot"
-        manifestPlaceholders.TERMUX_FLOAT_APP_NAME = "Termux:Float"
-        manifestPlaceholders.TERMUX_STYLING_APP_NAME = "Termux:Styling"
-        manifestPlaceholders.TERMUX_TASKER_APP_NAME = "Termux:Tasker"
-        manifestPlaceholders.TERMUX_WIDGET_APP_NAME = "Termux:Widget"
+        applicationId "com.ghostnex.termux"
+        manifestPlaceholders.TERMUX_PACKAGE_NAME = "com.ghostnex.termux"
+        manifestPlaceholders.TERMUX_APP_NAME = "GhostNex Termux"
+        manifestPlaceholders.TERMUX_API_APP_NAME = "GhostNex Termux:API"
+        manifestPlaceholders.TERMUX_BOOT_APP_NAME = "GhostNex Termux:Boot"
+        manifestPlaceholders.TERMUX_FLOAT_APP_NAME = "GhostNex Termux:Float"
+        manifestPlaceholders.TERMUX_STYLING_APP_NAME = "GhostNex Termux:Styling"
+        manifestPlaceholders.TERMUX_TASKER_APP_NAME = "GhostNex Termux:Tasker"
+        manifestPlaceholders.TERMUX_WIDGET_APP_NAME = "GhostNex Termux:Widget"
 
         externalNativeBuild {
             ndkBuild {
@@ -102,7 +102,7 @@ android {
             buildConfigField "boolean", "IS_DEMO", "false"
         }
 
-        // Test/coexist build: installs as com.termux.demo alongside real Termux and NewTermux.
+        // Test/coexist build: installs as com.ghostnex.termux.demo alongside real Termux and GhostNex Termux.
         // Fake shell — all Settings/toolbar/drawer/Text Expansion UI works; no real commands run.
         demo {
             initWith debug
@@ -110,9 +110,9 @@ android {
             buildConfigField "boolean", "IS_DEMO", "true"
             matchingFallbacks = ['debug']  // library submodules don't have 'demo', fall back to debug
             // Override package name so sharedUserId and content provider authorities
-            // (com.termux.demo.documents, com.termux.demo.files) are unique and don't
-            // conflict with NewTermux (com.termux) or original Termux already installed.
-            manifestPlaceholders.TERMUX_PACKAGE_NAME = "com.termux.demo"
+            // (com.ghostnex.termux.demo.documents, com.ghostnex.termux.demo.files) are unique and don't
+            // conflict with GhostNex Termux (com.ghostnex.termux) or original Termux already installed.
+            manifestPlaceholders.TERMUX_PACKAGE_NAME = "com.ghostnex.termux.demo"
         }
     }
 
@@ -154,13 +154,13 @@ android {
         variant.outputs.all { output ->
             if (variant.buildType.name == "debug") {
                 def abi = output.getFilter(com.android.build.OutputFile.ABI)
-                outputFileName = new File("termux-app_" + (apkVersionTag ? apkVersionTag : project.ext.packageVariant + "-" + "debug") + "_" + (abi ? abi : "universal") + ".apk")
+                outputFileName = new File("ghostnex-termux_" + (apkVersionTag ? apkVersionTag : project.ext.packageVariant + "-" + "debug") + "_" + (abi ? abi : "universal") + ".apk")
             } else if (variant.buildType.name == "release") {
                 def abi = output.getFilter(com.android.build.OutputFile.ABI)
-                outputFileName = new File("termux-app_" + (apkVersionTag ? apkVersionTag : project.ext.packageVariant + "-" + "release") + "_" + (abi ? abi : "universal") + ".apk")
+                outputFileName = new File("ghostnex-termux_" + (apkVersionTag ? apkVersionTag : project.ext.packageVariant + "-" + "release") + "_" + (abi ? abi : "universal") + ".apk")
             } else if (variant.buildType.name == "demo") {
                 def abi = output.getFilter(com.android.build.OutputFile.ABI)
-                outputFileName = new File("newtermux-test-coexist_" + (apkVersionTag ? apkVersionTag : "demo") + "_" + (abi ? abi : "universal") + ".apk")
+                outputFileName = new File("ghostnex-test-coexist_" + (apkVersionTag ? apkVersionTag : "demo") + "_" + (abi ? abi : "universal") + ".apk")
             }
         }
     }
@@ -172,7 +172,7 @@ android {
 }
 
 dependencies {
-    // Jetpack Compose (BOM-managed versions) — used by the migrated NewTermux screens.
+    // Jetpack Compose (BOM-managed versions) — used by the migrated GhostNex Termux screens.
     def composeBom = platform("androidx.compose:compose-bom:2025.06.01")
     implementation composeBom
     implementation "androidx.compose.ui:ui"
