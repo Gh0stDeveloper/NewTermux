@@ -28,9 +28,6 @@ public class NewTermuxSettings {
     public static final String KEY_KEEP_ALIVE_BACKGROUND     = "keep_alive_background";
     // Internal one-time gate: set once we have shown the battery-optimization nudge.
     public static final String KEY_BATTERY_OPT_PROMPTED      = "battery_opt_prompted";
-    // First-run permission assistant (GhostNex round 2, item 3): set once the
-    // storage -> battery -> overlay -> bootstrap sequence has completed.
-    public static final String KEY_FIRST_RUN_PERMISSIONS_DONE = "first_run_permissions_done";
     // App language (Settings → Language). "" = follow the system language.
     public static final String KEY_APP_LANGUAGE = "app_language";
     public static final String APP_LANGUAGE_SYSTEM = "";
@@ -121,15 +118,6 @@ public class NewTermuxSettings {
     }
     public static void setBatteryOptPrompted(Context ctx, boolean v) {
         prefs(ctx).edit().putBoolean(KEY_BATTERY_OPT_PROMPTED, v).apply();
-    }
-
-    // First-run permission assistant gate (item 3): true once the whole
-    // storage -> battery -> overlay -> bootstrap sequence has completed.
-    public static boolean wasFirstRunPermissionsDone(Context ctx) {
-        return prefs(ctx).getBoolean(KEY_FIRST_RUN_PERMISSIONS_DONE, false);
-    }
-    public static void setFirstRunPermissionsDone(Context ctx, boolean v) {
-        prefs(ctx).edit().putBoolean(KEY_FIRST_RUN_PERMISSIONS_DONE, v).apply();
     }
 
     /** Whether the speed-dial "Floating window" action opens the mini-terminal inside the app.

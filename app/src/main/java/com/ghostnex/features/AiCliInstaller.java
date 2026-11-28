@@ -1,5 +1,12 @@
 package com.ghostnex.features;
 
+import android.content.Context;
+
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
+
+import com.ghostnex.termux.R;
+import com.termux.shared.interact.GhostNexDialogs;
 import com.termux.shared.termux.TermuxConstants;
 
 import java.io.File;
@@ -40,6 +47,89 @@ public final class AiCliInstaller {
     public static final String GEMINI_NPM_PACKAGE = "@google/gemini-cli";
 
     private AiCliInstaller() {
+    }
+
+    /**
+     * Receives the install script to run in the terminal when the user taps
+     * "Install" in {@link #showNotInstalledDialog(Context, String, String,
+     * InstallScriptRunner)}. The caller owns writing it to the current
+     * session (this class must not reach into the activity's terminal view).
+     */
+    public interface InstallScriptRunner {
+        void runInstallScript(String script);
+    }
+
+    /**
+     * Shows the "CLI is not installed" dialog for the drawer Claude/Gemini
+     * buttons: title + message, "Install" (positive), "Just open terminal"
+     * (neutral, writes nothing) and "Cancel" (negative). The positive button
+     * builds the visible install script (Node.js only if node/npm are
+     * missing, then the CLI from npm, guarded by {@code command -v} so a
+     * failed step never claims success) and hands it to {@code scriptRunner}.
+     *
+     * <p>Bug 2 (ronda ghostnex-11): this dialog was built with
+     * {@code GhostNexDialogs.alertBuilder} (framework {@code
+     * android.app.AlertDialog.Builder}), which ignores the M2 dialog
+     * overlay's {@code backgroundTint}/{@code colorSurface} for its window
+     * background — the overlay chain bottoms out at the light AppCompat
+     * dialog background, so the dialog rendered WHITE, while its title and
+     * message resolved to the light text of the dark activity theme:
+     * white-on-white, only the blue accent buttons visible. It is built
+     * here with {@code GhostNexDialogs.materialBuilder}
+     * (MaterialAlertDialogBuilder) instead, the same builder the battery
+     * dialog and the bootstrap-error dialog use: it inflates Material's own
+     * layout and applies {@code backgroundTint} = {@code colorSurface}
+     * (#1E1E1E) and {@code colorOnSurface} (light text) explicitly, so the
+     * dialog matches the other M2-safe dark dialogs. No new theme is needed:
+     * the existing {@code GhostNexDialogTheme} overlay (parent {@code
+     * ThemeOverlay.MaterialComponents.MaterialAlertDialog}, M2, literal
+     * colors only — never Material3, per the ghostnex-6 crash rule) is
+     * reused as-is, and the per-accent overlays keep working through
+     * {@code GhostNexDialogs}.
+     */
+    @NonNull
+    public static AlertDialog showNotInstalledDialog(@NonNull Context context,
+            @NonNull String cli, @NonNull String command,
+            @NonNull InstallScriptRunner scriptRunner) {
+        final String displayName = displayName(cli);
+        final boolean needNode = !isNodeInstalled();
+        AlertDialog dialog = GhostNexDialogs.materialBuilder(context)
+            .setTitle(context.getString(R.string.ai_cli_not_installed_title, displayName))
+            .setMessage(context.getString(R.string.ai_cli_not_installed_message, displayName))
+            .setPositiveButton(R.string.ai_cli_install, (d, w) -> {
+                // Visible install script, in order:
+                // Node.js from the official Termux repos
+                // (only if node/npm are missing), then
+                // the CLI from npm. The summary and the
+                // original command only run if the binary
+                // is actually there afterwards
+                // (command -v guard): a failed step
+                // leaves its error visible plus one
+                // short line, and never claims success.
+                // No retry loop. The CLI then runs its
+                // own first-run flow for sign-in/token;
+                // the app never asks for or stores tokens.
+                StringBuilder script = new StringBuilder();
+                for (String line : installCommands(cli, needNode)) {
+                    script.append(line).append("\n");
+                }
+                script.append("if command -v ").append(cli).append(" >/dev/null 2>&1; then\n");
+                script.append("echo \"").append(context.getString(R.string.ai_cli_install_done, displayName)).append("\"\n");
+                script.append("echo \"").append(context.getString(R.string.ai_cli_install_auth_hint, displayName, apiKeyEnvVar(cli))).append("\"\n");
+                script.append(command).append("\n");
+                script.append("else\n");
+                script.append("echo \"").append(context.getString(R.string.ai_cli_install_failed)).append("\"\n");
+                script.append("fi\n");
+                scriptRunner.runInstallScript(script.toString());
+            })
+            // "Just open terminal": keep the empty
+            // session, write nothing.
+            .setNeutralButton(R.string.ai_cli_terminal_only, null)
+            // "Cancel": dismiss, session stays empty.
+            .setNegativeButton(R.string.ai_cli_cancel, null)
+            .show();
+        GhostNexDialogs.tintButtons(dialog, context);
+        return dialog;
     }
 
     /**

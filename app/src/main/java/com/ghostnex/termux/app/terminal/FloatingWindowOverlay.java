@@ -11,9 +11,9 @@ import android.widget.Toast;
 import com.ghostnex.features.NewTermuxSettings;
 import com.ghostnex.termux.R;
 import com.ghostnex.termux.app.TermuxActivity;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.shared.android.PermissionUtils;
 import com.termux.shared.errors.Error;
+import com.termux.shared.interact.GhostNexDialogs;
 
 /**
  * System-overlay mode for the floating mini-terminal (GhostNex v2 design).
@@ -66,11 +66,19 @@ public final class FloatingWindowOverlay {
      * the Settings row dead: the cast there was always null).
      */
     public static void requestOverlayPermission(Activity activity) {
-        // Explicit GhostNexDialogTheme (M2 parent, literal backgroundTint):
-        // the crash of ghostnex-6 was a Material3-only attribute
-        // (?attr/colorSurfaceContainerHigh) resolved from the M2 activity
-        // theme, so this dialog must never rely on a default/M3 overlay.
-        new MaterialAlertDialogBuilder(activity, R.style.GhostNexDialogTheme)
+        // Per-accent dialog theme via GhostNexDialogs (bug 4, ghostnex-11):
+        // the old code passed the base GhostNexDialogTheme explicitly, so
+        // this dialog always stayed violet even when the user had picked
+        // another accent. materialBuilder() picks the
+        // GhostNexDialogTheme_<Name> overlay matching the stored accent and
+        // falls back to the base violet theme for a custom accent (whose
+        // buttons are then tinted with the exact color below). The crash
+        // safety of ghostnex-6 is kept: every overlay in that family is a
+        // child of GhostNexDialogTheme, whose parent is the
+        // MaterialComponents (M2) overlay with literal colors only — never
+        // a Material3-only attribute.
+        androidx.appcompat.app.AlertDialog permissionDialog =
+            GhostNexDialogs.materialBuilder(activity)
             .setTitle(R.string.floating_window_permission_title)
             .setMessage(R.string.floating_window_permission_message)
             .setPositiveButton(R.string.floating_window_permission_open_settings, (dialog, which) -> {
@@ -85,6 +93,10 @@ public final class FloatingWindowOverlay {
             })
             .setNeutralButton(R.string.floating_window_permission_cancel, null)
             .show();
+        // Custom (non-preset) accent has no static overlay: tint the
+        // buttons with the exact color now that they exist. No-op for
+        // preset accents (the overlay already colors them).
+        GhostNexDialogs.tintButtons(permissionDialog, activity);
     }
 
     /**

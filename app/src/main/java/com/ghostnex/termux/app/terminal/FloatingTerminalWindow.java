@@ -1,6 +1,7 @@
 package com.ghostnex.termux.app.terminal;
 
 import android.content.Context;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
@@ -117,6 +118,8 @@ public class FloatingTerminalWindow {
     private TextView mTitleLabel;
     private TextView mBtnMinimize;
     private TextView mBtnMaximize;
+    private TextView mBtnClose;
+    private TextView mGrip;
     private TerminalView mTerminalView;
     private View mBodyContainer;
     private TerminalSession mSession;
@@ -194,6 +197,10 @@ public class FloatingTerminalWindow {
             }
         }
         if (mTerminalView != null) mTerminalView.onScreenUpdated();
+        // The new activity may carry a different accent than the one this
+        // surviving overlay was built with: re-tint border, title bar,
+        // buttons, grip and bubble.
+        applyAccentColor();
     }
 
     public TerminalSession getSession() {
@@ -304,7 +311,9 @@ public class FloatingTerminalWindow {
         }
     }
 
-    /** Re-tint the title bar / border with the current accent color. */
+    /** Re-tint the title bar / border / buttons / grip / bubble with the current accent color.
+     * Every view is null-guarded: buildWindow() calls this before the title
+     * bar exists, and rebind() calls it on a surviving overlay. */
     public void applyAccentColor() {
         if (mWindowView == null) return;
         int accent = NewTermuxTheme.getAccentColor(mActivity);
@@ -314,6 +323,40 @@ public class FloatingTerminalWindow {
         border.setCornerRadius(dp(12));
         mWindowView.setBackground(border);
         if (mTitleLabel != null) mTitleLabel.setTextColor(accent);
+        // Title bar: darkened accent, so the bar reads as accented while
+        // staying dark like the rest of the terminal chrome (a full-strength
+        // accent background would glare next to the terminal body).
+        if (mTitleBar != null) mTitleBar.setBackgroundColor(darkenAccent(accent, 0.82f));
+        if (mBtnMinimize != null) mBtnMinimize.setTextColor(accent);
+        if (mBtnMaximize != null) mBtnMaximize.setTextColor(accent);
+        if (mBtnClose != null) mBtnClose.setTextColor(accent);
+        if (mGrip != null) mGrip.setTextColor(withAlpha(accent, 0x99));
+        // A minimized window keeps its bubble on screen: re-tint its border
+        // too, or the bubble would keep the accent from before the change.
+        if (mBubbleView != null) mBubbleView.setBackground(bubbleBackground(accent));
+    }
+
+    /** Blend the accent toward black: {@code blackFraction} 0.82 keeps 18% accent. */
+    private static int darkenAccent(int accent, float blackFraction) {
+        float keep = 1f - blackFraction;
+        return Color.argb(0xFF,
+            Math.round(Color.red(accent) * keep),
+            Math.round(Color.green(accent) * keep),
+            Math.round(Color.blue(accent) * keep));
+    }
+
+    /** Same color with a different alpha channel. */
+    private static int withAlpha(int color, int alpha) {
+        return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color));
+    }
+
+    /** Circular bubble background: dark fill with an accent border. */
+    private GradientDrawable bubbleBackground(int accent) {
+        GradientDrawable background = new GradientDrawable();
+        background.setShape(GradientDrawable.OVAL);
+        background.setColor(0xFF1A1A1A);
+        background.setStroke(dp(2), accent);
+        return background;
     }
 
     // ----------------------------------------------------------------------------------
@@ -348,10 +391,11 @@ public class FloatingTerminalWindow {
         mWindowView.addView(column);
 
         // --- Title bar: drag handle + minimize / maximize / close ---
+        // Background is the darkened accent, set by applyAccentColor()
+        // (called again at the end of buildWindow, once these views exist).
         mTitleBar = new LinearLayout(mActivity);
         mTitleBar.setOrientation(LinearLayout.HORIZONTAL);
         mTitleBar.setGravity(Gravity.CENTER_VERTICAL);
-        mTitleBar.setBackgroundColor(0xFF242424);
         mTitleBar.setPadding(dp(12), 0, dp(4), 0);
         mTitleBar.setLayoutParams(new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(TITLE_BAR_HEIGHT_DP)));
@@ -378,6 +422,7 @@ public class FloatingTerminalWindow {
 
         TextView btnClose = makeTitleButton("×", "Close");
         btnClose.setOnClickListener(v -> close());
+        mBtnClose = btnClose;
         mTitleBar.addView(btnClose);
 
         mTitleBar.setOnTouchListener(new DragTouchListener());
@@ -405,14 +450,19 @@ public class FloatingTerminalWindow {
         TextView grip = new TextView(mActivity);
         grip.setText("◢");
         grip.setTextSize(14f);
-        grip.setTextColor(0xFF888888);
         grip.setGravity(Gravity.BOTTOM | Gravity.END);
         FrameLayout.LayoutParams gripLp = new FrameLayout.LayoutParams(
             dp(RESIZE_GRIP_DP), dp(RESIZE_GRIP_DP));
         gripLp.gravity = Gravity.BOTTOM | Gravity.END;
         grip.setLayoutParams(gripLp);
         grip.setOnTouchListener(new ResizeTouchListener());
+        mGrip = grip;
         body.addView(grip);
+
+        // Title bar, buttons and grip now exist: tint them with the accent
+        // (the applyAccentColor() call at the top of buildWindow ran before
+        // they were created, so on its own it only tinted the border).
+        applyAccentColor();
 
         attachSession();
         updateTitleWithCwd();
@@ -657,11 +707,7 @@ public class FloatingTerminalWindow {
         bubble.setImageResource(R.drawable.ic_foreground);
         bubble.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         bubble.setPadding(padding, padding, padding, padding);
-        GradientDrawable background = new GradientDrawable();
-        background.setShape(GradientDrawable.OVAL);
-        background.setColor(0xFF1A1A1A);
-        background.setStroke(dp(2), NewTermuxTheme.getAccentColor(mActivity));
-        bubble.setBackground(background);
+        bubble.setBackground(bubbleBackground(NewTermuxTheme.getAccentColor(mActivity)));
         bubble.setContentDescription("mini-term");
         bubble.setOnTouchListener(new BubbleTouchListener());
         return bubble;
