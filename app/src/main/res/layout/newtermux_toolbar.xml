@@ -22,7 +22,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="NewTermux"
+            android:text="GhostNex Termux"
             android:textColor="@color/nt_toolbar_text"
             android:textSize="18sp"
             android:textStyle="bold"
@@ -131,11 +131,11 @@
         android:layout_height="1dp"
         android:background="@color/nt_divider" />
 
-    <!-- Session pip row (live mini terminal previews) -->
+    <!-- Session pip row: GhostNex v2 large cards (132x88dp preview + label) -->
     <HorizontalScrollView
         android:id="@+id/session_tabs_scroll"
         android:layout_width="match_parent"
-        android:layout_height="80dp"
+        android:layout_height="116dp"
         android:scrollbars="none"
         android:background="@color/nt_tab_bg">
 

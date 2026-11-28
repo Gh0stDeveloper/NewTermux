@@ -1,11 +1,11 @@
-# NewTermux
+# GhostNex Termux
 
 [![Latest release](https://img.shields.io/github/v/release/The412Banner/NewTermux?label=release)](https://github.com/The412Banner/NewTermux/releases/latest)
 [![Android 7+](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)](#installation)
 [![License: GPLv3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE.md)
 [![Discord](https://img.shields.io/badge/Discord-Join%20Server-5865F2?logo=discord&logoColor=white)](https://discord.gg/n8S4G2WZQ4)
 
-A personal fork of [Termux](https://termux.dev) with a modernized **Jetpack Compose** interface and an extended feature set — accent theming, terminal color themes, and built-in package, file and SSH managers. It installs under the `com.termux` package, so it's a **drop-in replacement** for stock Termux and stays fully compatible with the entire [Termux package ecosystem](https://github.com/termux/termux-packages).
+A personal fork of [Termux](https://termux.dev) with a modernized **Jetpack Compose** interface and an extended feature set — accent theming, terminal color themes, and built-in package, file and SSH managers. It installs under the `com.ghostnex.termux` package, so it is **not** a drop-in replacement for stock Termux and stays fully compatible with the entire [Termux package ecosystem](https://github.com/termux/termux-packages).
 
 > **Latest stable:** `v1.6.0` — [**Download the APK →**](https://github.com/The412Banner/NewTermux/releases/latest)
 
@@ -56,7 +56,7 @@ A personal fork of [Termux](https://termux.dev) with a modernized **Jetpack Comp
 
 ## Installation
 
-**Requires Android 7.0+.** NewTermux installs as `com.termux`, so **uninstall any existing Termux app and its plugins first** (mixing sources fails with a signature error).
+**Requires Android 7.0+.** GhostNex Termux installs as `com.ghostnex.termux`, so it can live alongside an existing Termux install (different package and signature).
 
 Download the APK for your device from the [**latest release**](https://github.com/The412Banner/NewTermux/releases/latest):
 
@@ -68,9 +68,9 @@ Download the APK for your device from the [**latest release**](https://github.co
 | `universal` | Any device (larger download) |
 
 ### Try it before you switch
-The `newtermux-test-coexist_*.apk` build installs as a **separate** app (`com.termux.demo`) alongside your existing Termux. The full UI — settings, themes, toolbar, managers — works live, running a harmless demo shell (no real commands execute). Uninstall it and install the main build when you're ready to switch.
+The `ghostnex-test-coexist_*.apk` build installs as a **separate** app (`com.ghostnex.termux.demo`) alongside your existing Termux and GhostNex Termux. The full UI — settings, themes, toolbar, managers — works live, running a harmless demo shell (no real commands execute). Uninstall it and install the main build when you're ready to switch.
 
-> **Signing note:** GitHub APKs are signed with the shared Termux debug key, so NewTermux builds can update over one another but **not** over an F-Droid or Play Store Termux install. Switching sources requires a full uninstall first.
+> **Signing note:** GitHub APKs are signed with the shared Termux debug key, so GhostNex Termux builds can update over one another but **not** over an F-Droid or Play Store Termux install. Switching sources requires a full uninstall first.
 
 ---
 
@@ -82,10 +82,10 @@ Requires **JDK 17** and the Android SDK.
 git clone https://github.com/The412Banner/NewTermux.git
 cd NewTermux
 
-# Main app (installs as com.termux)
+# Main app (installs as com.ghostnex.termux)
 ./gradlew assembleDebug
 
-# Coexist demo build (installs as com.termux.demo)
+# Coexist demo build (installs as com.ghostnex.termux.demo)
 ./gradlew assembleDemo
 ```
 
@@ -95,7 +95,7 @@ Built APKs are written to `app/build/outputs/apk/`.
 
 ## Credits & license
 
-NewTermux is a fork of the [**Termux**](https://github.com/termux/termux-app) app by the Termux community. All credit for the terminal engine and Linux environment belongs upstream; for the packages installable inside the app, see [termux/termux-packages](https://github.com/termux/termux-packages).
+GhostNex Termux is a fork of the [**Termux**](https://github.com/termux/termux-app) app by the Termux community. All credit for the terminal engine and Linux environment belongs upstream; for the packages installable inside the app, see [termux/termux-packages](https://github.com/termux/termux-packages).
 
 Licensed under the **GNU GPLv3** (same as upstream Termux). See [LICENSE.md](LICENSE.md).
 

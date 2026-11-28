@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- Base NewTermux theme - Material 3 Dark -->
+    <!-- Base GhostNex Termux theme - Material 3 Dark -->
     <style name="Theme.NewTermux" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="colorPrimary">@color/nt_primary</item>
         <item name="colorPrimaryVariant">@color/nt_primary_variant</item>

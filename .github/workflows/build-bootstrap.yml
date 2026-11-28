@@ -1,4 +1,4 @@
-name: Build NewTermux Bootstrap
+name: Build GhostNex Termux Bootstrap
 
 on:
   workflow_dispatch:
@@ -13,13 +13,13 @@ jobs:
     runs-on: ubuntu-latest
     
     steps:
-      - name: Checkout NewTermux
+      - name: Checkout GhostNex Termux
         uses: actions/checkout@v6
 
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y patchelf zip unzip
+          sudo apt-get install -y zip unzip
 
       - name: Download official bootstrap
         run: |
@@ -29,13 +29,19 @@ jobs:
           else
             ARCHES="$ARCH_INPUT"
           fi
-          
+
+          # Pinned to the same release the app downloads on first run
+          # (see TermuxInstaller.java BOOTSTRAP_VERSION_APT_ANDROID_7).
           for ARCH in $ARCHES; do
-            URL="https://github.com/termux/termux-packages/releases/latest/download/bootstrap-${ARCH}.zip"
+            URL="https://github.com/termux/termux-packages/releases/download/bootstrap-2026.02.12-r1%2Bapt.android-7/bootstrap-${ARCH}.zip"
             echo "Downloading bootstrap for $ARCH from $URL..."
             curl -L "$URL" -o "bootstrap-${ARCH}.zip"
           done
 
+      # Patches the baked-in old prefix/home paths with the same-length byte
+      # replacement the installer applies on device (see
+      # scripts/patch-bootstrap.sh). A pre-patched zip needs no patching on
+      # device: the installer's patch pass is a no-op on it.
       - name: Patch Bootstrap
         run: |
           ARCH_INPUT="${{ github.event.inputs.arch }}"
@@ -44,52 +50,11 @@ jobs:
           else
             ARCHES="$ARCH_INPUT"
           fi
-          
-          OLD_ID="com.termux"
-          NEW_ID="com.newtermux.app"
-          
+
           for ARCH in $ARCHES; do
             echo "Processing architecture: $ARCH"
-            mkdir "extract_${ARCH}"
-            unzip -q "bootstrap-${ARCH}.zip" -d "extract_${ARCH}/"
-            pushd "extract_${ARCH}"
-            
-            echo "1. Patching text files and shebangs for $ARCH..."
-            grep -rIl "$OLD_ID" . | xargs sed -i "s|$OLD_ID|$NEW_ID|g" || true
-            
-            echo "2. Patching ELF binaries for $ARCH..."
-            find . -type f | while read f; do
-              if file "$f" | grep -q 'ELF'; then
-                # Update RPATH
-                OLD_RPATH=$(patchelf --print-rpath "$f" 2>/dev/null || true)
-                if [ -n "$OLD_RPATH" ]; then
-                  NEW_RPATH=$(echo "$OLD_RPATH" | sed "s|$OLD_ID|$NEW_ID|g")
-                  patchelf --set-rpath "$NEW_RPATH" "$f" 2>/dev/null || true
-                fi
-                
-                # Update Interpreter
-                OLD_INTERP=$(patchelf --print-interpreter "$f" 2>/dev/null || true)
-                if [ -n "$OLD_INTERP" ] && echo "$OLD_INTERP" | grep -q "$OLD_ID"; then
-                  NEW_INTERP=$(echo "$OLD_INTERP" | sed "s|$OLD_ID|$NEW_ID|g")
-                  patchelf --set-interpreter "$NEW_INTERP" "$f" 2>/dev/null || true
-                fi
-              fi
-            done
-            
-            echo "3. Updating SYMLINKS.txt for $ARCH..."
-            if [ -f SYMLINKS.txt ]; then
-              sed -i "s|$OLD_ID|$NEW_ID|g" SYMLINKS.txt
-            fi
-            
-            echo "4. MOTD update for $ARCH..."
-            if [ -f etc/motd ]; then
-              echo "Welcome to NewTermux!" > etc/motd
-            fi
-            
-            echo "5. Repacking $ARCH..."
-            zip -q -r "../bootstrap-${ARCH}.zip" .
-            popd
-            rm -rf "extract_${ARCH}"
+            bash scripts/patch-bootstrap.sh "$ARCH"
+            sha256sum "bootstrap-${ARCH}.zip"
           done
           
       - name: Upload Bootstrap

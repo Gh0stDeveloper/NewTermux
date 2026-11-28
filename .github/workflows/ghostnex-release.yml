@@ -1,0 +1,152 @@
+name: GhostNex Termux Release
+
+# Builds a signed RELEASE APK (assembleRelease) and publishes it as a
+# GitHub Release. The keystore is generated fresh inside every run with
+# keytool (throwaway identity, random passwords) — nothing is committed
+# and no real signing identity is ever stored in the repo.
+#
+# Triggers:
+# - push to feat/ghostnex  -> validation build + prerelease
+#   v1.0.0-ghostnex-<run_number>
+# - push of a v* tag       -> real release with that tag
+# - manual dispatch        -> release with the given tag (or a generated
+#   prerelease tag when no tag is given)
+#
+# This workflow does NOT depend on the online-bootstrap work (phase 3):
+# if the bootstrap is still embedded, the build works the same way and
+# the APK is simply larger; if it was already removed, nothing here
+# references it, so the build cannot fail because of it.
+
+on:
+  push:
+    branches: [ feat/ghostnex ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag for the release (empty = generated prerelease tag)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    name: Build GhostNex Termux (release)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Decide release tag
+        id: release-tag
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+            PRERELEASE="false"
+            case "$TAG" in *-pre*) PRERELEASE="true" ;; esac
+          elif [ -n "${{ github.event.inputs.tag }}" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+            PRERELEASE="false"
+            case "$TAG" in *-pre*) PRERELEASE="true" ;; esac
+          else
+            TAG="v1.0.0-ghostnex-${{ github.run_number }}"
+            PRERELEASE="true"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
+          echo "Release tag: $TAG (prerelease=$PRERELEASE)"
+
+      # Temporary keystore, generated fresh on every run and destroyed with
+      # the runner. Placeholder identity only (CN=GhostNex Termux, ...);
+      # it contains no real personal data. One random password is used for
+      # both the store and the key: JDK 17 keytool defaults to PKCS12, and
+      # PKCS12 ignores a different -keypass value (the key entry is
+      # protected with the store password), so a separate key password
+      # makes signing fail with "Given final block not properly padded".
+      - name: Generate temporary release keystore
+        run: |
+          STORE_PASS="$(openssl rand -hex 16)"
+          echo "::add-mask::$STORE_PASS"
+          KEYSTORE_PATH="$RUNNER_TEMP/ghostnex-release.jks"
+          keytool -genkeypair -v \
+            -keystore "$KEYSTORE_PATH" \
+            -storepass "$STORE_PASS" \
+            -alias ghostnex \
+            -keypass "$STORE_PASS" \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=GhostNex Termux, O=GhostNex, OU=GhostNex, L=Unknown, ST=Unknown, C=MX"
+          {
+            echo "GHOSTNEX_KEYSTORE_PATH=$KEYSTORE_PATH"
+            echo "GHOSTNEX_KEYSTORE_PASSWORD=$STORE_PASS"
+            echo "GHOSTNEX_KEY_ALIAS=ghostnex"
+            echo "GHOSTNEX_KEY_PASSWORD=$STORE_PASS"
+          } >> "$GITHUB_ENV"
+
+      - name: Build release APK
+        run: |
+          chmod +x ./gradlew
+          TAG="${{ steps.release-tag.outputs.tag }}"
+          VERSION_NAME="${TAG#v}"
+          APK_VERSION_TAG="${TAG}-github-release"
+          echo "APK_DIR_PATH=app/build/outputs/apk/release" >> "$GITHUB_ENV"
+          echo "APK_VERSION_TAG=$APK_VERSION_TAG" >> "$GITHUB_ENV"
+          echo "APK_BASENAME_PREFIX=ghostnex-termux_$APK_VERSION_TAG" >> "$GITHUB_ENV"
+          echo "Building versionName=$VERSION_NAME apkVersionTag=$APK_VERSION_TAG"
+          export TERMUX_APP_VERSION_NAME="$VERSION_NAME"
+          export TERMUX_APK_VERSION_TAG="$APK_VERSION_TAG"
+          export TERMUX_PACKAGE_VARIANT="apt-android-7"
+          ./gradlew assembleRelease
+
+      - name: Validate APK and generate sha256sums
+        run: |
+          APK_DIR_PATH="app/build/outputs/apk/release"
+          APK_FILE="$APK_DIR_PATH/ghostnex-termux_${{ env.APK_VERSION_TAG }}_universal.apk"
+          if [ ! -f "$APK_FILE" ]; then
+            echo "Release APK not found: $APK_FILE"
+            ls -R "$APK_DIR_PATH"
+            exit 1
+          fi
+          ls -lh "$APK_FILE"
+          (cd "$APK_DIR_PATH" && sha256sum "ghostnex-termux_${{ env.APK_VERSION_TAG }}_universal.apk" > "ghostnex-termux_${{ env.APK_VERSION_TAG }}_sha256sums")
+          cat "$APK_DIR_PATH/ghostnex-termux_${{ env.APK_VERSION_TAG }}_sha256sums"
+
+      - name: Upload release APK as artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: ghostnex-termux_${{ env.APK_VERSION_TAG }}_release
+          path: |
+            app/build/outputs/apk/release/ghostnex-termux_${{ env.APK_VERSION_TAG }}_universal.apk
+            app/build/outputs/apk/release/ghostnex-termux_${{ env.APK_VERSION_TAG }}_sha256sums
+            app/build/outputs/apk/release/output-metadata.json
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.release-tag.outputs.tag }}
+          name: GhostNex Termux ${{ steps.release-tag.outputs.tag }}
+          prerelease: ${{ steps.release-tag.outputs.prerelease }}
+          files: |
+            app/build/outputs/apk/release/ghostnex-termux_${{ env.APK_VERSION_TAG }}_universal.apk
+            app/build/outputs/apk/release/ghostnex-termux_${{ env.APK_VERSION_TAG }}_sha256sums
+          body: |
+            ## GhostNex Termux ${{ steps.release-tag.outputs.tag }}
+
+            Signed RELEASE build (`assembleRelease`, package `com.ghostnex.termux`).
+
+            ### Installation
+            Download `ghostnex-termux_..._universal.apk` — one universal APK that works on all devices (arm64-v8a, armeabi-v7a, x86_64, x86). Uninstall the original Termux (or any previous GhostNex Termux build) before installing.
+
+            > **Note:** each CI build is signed with a keystore generated fresh for that run, so builds from different runs cannot update each other in place — uninstall the previous build first.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

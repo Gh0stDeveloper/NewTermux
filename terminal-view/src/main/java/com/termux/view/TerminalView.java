@@ -337,7 +337,7 @@ public final class TerminalView extends View {
                 outAttrs.inputType = InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
             } else {
                 if (mKeyboardSuggestionsEnabled) {
-                    // NewTermux: keyboard suggestion strip + autocorrect, like a text field.
+                    // GhostNex Termux: keyboard suggestion strip + autocorrect, like a text field.
                     outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT;
                 } else {
                     // Original raw input — no keyboard suggestions.
@@ -1470,7 +1470,7 @@ public final class TerminalView extends View {
 
         if (mTextSelectionCursorController != null) {
             // Might solve the following exception
-            // android.view.WindowLeaked: Activity com.termux.app.TermuxActivity has leaked window android.widget.PopupWindow
+            // android.view.WindowLeaked: Activity com.ghostnex.termux.app.TermuxActivity has leaked window android.widget.PopupWindow
             stopTextSelectionMode();
 
             getViewTreeObserver().removeOnTouchModeChangeListener(mTextSelectionCursorController);
