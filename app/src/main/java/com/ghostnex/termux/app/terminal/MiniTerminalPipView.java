@@ -6,6 +6,7 @@ import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.view.View;
 
+import com.ghostnex.features.NewTermuxTheme;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TextStyle;
@@ -24,8 +25,12 @@ public class MiniTerminalPipView extends View {
     private final Paint mBgPaint = new Paint();
     private boolean mIsActive = false;
 
-    // Border colors
-    private static final int COLOR_BORDER_ACTIVE  = 0xFFBB86FC;
+    // Border colors. The active border is NOT a constant: it reads the
+    // user's chosen accent (NewTermuxTheme) at draw time, so the selected
+    // session tab follows the accent in every host of this view (toolbar
+    // pip row, session list, dual-screen deck) with no caller changes.
+    // Hardcoding it violet (0xFFBB86FC, the old value) left a violet border
+    // on screen when any other accent was picked (bug 4, ghostnex-11).
     private static final int COLOR_BORDER_INACTIVE = 0xFF444444;
     private static final float BORDER_WIDTH = 2.5f;
 
@@ -86,8 +91,11 @@ public class MiniTerminalPipView extends View {
             }
         }
 
-        // Border — accent when active, dim when inactive
-        mBorderPaint.setColor(mIsActive ? COLOR_BORDER_ACTIVE : COLOR_BORDER_INACTIVE);
+        // Border — the stored accent when active, dim when inactive.
+        // Read here (not cached) so an accent picked in Settings shows on
+        // the next draw without any caller having to re-tint the pips.
+        int activeBorder = NewTermuxTheme.getAccentColor(getContext());
+        mBorderPaint.setColor(mIsActive ? activeBorder : COLOR_BORDER_INACTIVE);
         float half = BORDER_WIDTH / 2f;
         canvas.drawRect(half, half, getWidth() - half, getHeight() - half, mBorderPaint);
     }

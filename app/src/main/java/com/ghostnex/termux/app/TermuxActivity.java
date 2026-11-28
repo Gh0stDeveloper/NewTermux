@@ -237,11 +237,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private FloatingTerminalWindow mFloatingWindow;
     private View mSpeedDialContainer;
     private boolean mSpeedDialOpen = false;
-    // First-run permission assistant (GhostNex round 2, item 3): runs once,
-    // on a fresh install with no sessions, before the bootstrap. Restored
-    // step index when the activity is recreated mid-flow.
-    private FirstRunPermissionFlow mFirstRunPermissionFlow;
-    private int mFirstRunFlowRestoredStep;
     private boolean mStatusLineMode = false;
     private boolean mSystemBarsHidden = false;
     // Toolbar button layout params saved while the buttons live in the status line
@@ -282,7 +277,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         if (savedInstanceState != null) {
             mIsActivityRecreated = savedInstanceState.getBoolean(ARG_ACTIVITY_RECREATED, false);
-            mFirstRunFlowRestoredStep = savedInstanceState.getInt(FirstRunPermissionFlow.KEY_SAVED_STEP_INDEX, 0);
         }
 
         // Delete ReportInfo serialized object files from cache older than 14 days
@@ -480,12 +474,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // One-time nudge to allowlist GhostNex Termux from battery optimization / Doze, so the keep-alive
         // foreground service actually survives backgrounding. Gated: only shows if keep-alive is on,
         // we are not already exempt, and we have not asked before.
-        // Suppressed while the first-run permission flow is pending: the
-        // flow owns the battery step (item 3) and would otherwise double-prompt.
-        if (mFirstRunPermissionFlow == null || !mFirstRunPermissionFlow.isPending())
-            maybePromptBatteryOptimization();
-        if (mFirstRunPermissionFlow != null)
-            mFirstRunPermissionFlow.onResume();
+        maybePromptBatteryOptimization();
 
         // Run any command injected by Settings (e.g. "pkg install zsh\n")
         String pendingCmd = com.ghostnex.features.NewTermuxSettings.getPendingCommand(this);
@@ -527,9 +516,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      *                    one-time nudge behavior).
      * @param onResolved runs exactly once with {@code true} when the user
      *                   chose to open the system settings, {@code false}
-     *                   when they declined or dismissed the dialog. The
-     *                   first-run flow (item 3) uses this to resolve its
-     *                   battery step and to mark the prompt as shown.
+     *                   when they declined or dismissed the dialog.
      */
     void showBatteryOptimizationDialog(int requestCode, @NonNull Consumer<Boolean> onResolved) {
         // Guard against double delivery (button + cancel can both fire on some devices).
@@ -578,6 +565,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         ImageButton btnSettings = findViewById(R.id.btn_settings);
         if (btnSettings != null) btnSettings.setColorFilter(color);
 
+        // New-session "+" button (bug 4, ghostnex-11): it was left white
+        // while the other toolbar buttons already followed the accent.
+        ImageButton btnNewSession = findViewById(R.id.btn_new_session);
+        if (btnNewSession != null) btnNewSession.setColorFilter(color);
+
         // Session chips
         updateSessionTabs();
 
@@ -615,6 +607,45 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             extraKeysView.setButtonActiveTextColor(color);
             extraKeysView.refreshButtonColors();
         }
+
+        // Bug 4 (ghostnex-11): the accent stopped at the dialogs and a few
+        // buttons; the rest of the chrome stayed static grey. Darkened
+        // accent for backgrounds (so bars stay dark), full accent for text
+        // and icons.
+        int toolbarBg = darkenAccent(color, 0.82f);
+        View toolbar = findViewById(R.id.newtermux_toolbar_container);
+        if (toolbar != null) toolbar.setBackgroundColor(toolbarBg);
+        View pipRow = findViewById(R.id.session_tabs_scroll);
+        if (pipRow != null) pipRow.setBackgroundColor(toolbarBg);
+        android.widget.TextView tvTitle = findViewById(R.id.tv_app_title);
+        if (tvTitle != null) tvTitle.setTextColor(color);
+        android.widget.TextView tvPackages = findViewById(R.id.btn_packages_menu);
+        if (tvPackages != null) tvPackages.setTextColor(color);
+        android.widget.TextView tvClear = findViewById(R.id.btn_clear_terminal);
+        if (tvClear != null) tvClear.setTextColor(color);
+
+        // Extra-keys bar background.
+        View extraKeysBar = findViewById(R.id.terminal_toolbar_view_pager);
+        if (extraKeysBar != null) extraKeysBar.setBackgroundColor(darkenAccent(color, 0.82f));
+
+        // Autocorrect bar "Apply" button (static violet nt_primary before).
+        View btnApply = findViewById(R.id.autocorrect_apply_button);
+        if (btnApply instanceof android.widget.TextView) ((android.widget.TextView) btnApply).setTextColor(color);
+
+        // Status-line icons in the alternative layout mode (white before).
+        ImageButton btnStatusDrawer = findViewById(R.id.status_btn_drawer);
+        if (btnStatusDrawer != null) btnStatusDrawer.setColorFilter(color);
+        ImageButton btnStatusKeys = findViewById(R.id.status_btn_keys);
+        if (btnStatusKeys != null) btnStatusKeys.setColorFilter(color);
+    }
+
+    /** Blend the accent toward black: {@code blackFraction} 0.82 keeps 18% accent. */
+    private static int darkenAccent(int accent, float blackFraction) {
+        float keep = 1f - blackFraction;
+        return android.graphics.Color.argb(0xFF,
+            Math.round(android.graphics.Color.red(accent) * keep),
+            Math.round(android.graphics.Color.green(accent) * keep),
+            Math.round(android.graphics.Color.blue(accent) * keep));
     }
 
     private void applyFeatureSettings() {
@@ -711,8 +742,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         super.onSaveInstanceState(savedInstanceState);
         saveTerminalToolbarTextInput(savedInstanceState);
         savedInstanceState.putBoolean(ARG_ACTIVITY_RECREATED, true);
-        if (mFirstRunPermissionFlow != null)
-            mFirstRunPermissionFlow.onSaveInstanceState(savedInstanceState);
     }
 
 
@@ -747,17 +776,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         // Activity finished - ignore.
                     }
                 };
-                // Fresh install: run storage -> battery -> overlay -> bootstrap
-                // one step at a time (item 3) instead of firing the bootstrap
-                // (and the storage request below) unconditionally. Existing
-                // installs and the demo build keep the direct bootstrap call.
-                if (!BuildConfig.IS_DEMO && !NewTermuxSettings.wasFirstRunPermissionsDone(this)) {
-                    mFirstRunPermissionFlow = new FirstRunPermissionFlow(this, mFirstRunFlowRestoredStep);
-                    mFirstRunPermissionFlow.onFinish(onBootstrapDone);
-                    mFirstRunPermissionFlow.start();
-                } else {
-                    TermuxInstaller.setupBootstrapIfNeeded(TermuxActivity.this, onBootstrapDone);
-                }
+                TermuxInstaller.setupBootstrapIfNeeded(TermuxActivity.this, onBootstrapDone);
             } else {
                 // The service connected while not in foreground - just bail out.
                 finishActivityIfNotFinishing();
@@ -796,9 +815,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Request storage permission on every launch; no-op if already granted.
         // Demo build: skip entirely — demo has no real filesystem, setupStorageSymlinks
         // would try to access /data/data/com.ghostnex.termux/ which the demo package cannot reach.
-        // Skipped while the first-run flow is pending: its storage step
-        // already owns the request (item 3).
-        if (!BuildConfig.IS_DEMO && (mFirstRunPermissionFlow == null || !mFirstRunPermissionFlow.isPending()))
+        if (!BuildConfig.IS_DEMO)
             requestStoragePermission(false);
     }
 
@@ -1828,51 +1845,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         final String command = c;
                         final String cli = AiCliInstaller.cliForCommand(command);
                         if (cli != null && !AiCliInstaller.isInstalled(cli)) {
-                            final boolean needNode = !AiCliInstaller.isNodeInstalled();
-                            final String displayName = AiCliInstaller.displayName(cli);
-                            AlertDialog installDialog = GhostNexDialogs.alertBuilder(TermuxActivity.this)
-                                .setTitle(getString(R.string.ai_cli_not_installed_title, displayName))
-                                .setMessage(getString(R.string.ai_cli_not_installed_message, displayName))
-                                .setPositiveButton(R.string.ai_cli_install, (d, w) -> {
-                                    // Visible install script, in order:
-                                    // Node.js from the official Termux repos
-                                    // (only if node/npm are missing), then
-                                    // the CLI from npm. The summary and the
-                                    // original command only run if the binary
-                                    // is actually there afterwards
-                                    // (command -v guard): a failed step
-                                    // leaves its error visible plus one
-                                    // short line, and never claims success.
-                                    // No retry loop. The CLI then runs its
-                                    // own first-run flow for sign-in/token;
-                                    // the app never asks for or stores tokens.
-                                    StringBuilder script = new StringBuilder();
-                                    for (String line : AiCliInstaller.installCommands(cli, needNode)) {
-                                        script.append(line).append("\n");
+                            // Bug 2 (ghostnex-11): build the dialog with
+                            // materialBuilder (M2-safe dark theme) inside
+                            // AiCliInstaller. The old alertBuilder here
+                            // rendered white with invisible white text.
+                            AiCliInstaller.showNotInstalledDialog(TermuxActivity.this, cli, command, scriptText ->
+                                mTerminalView.post(() -> {
+                                    TerminalSession s = getCurrentSession();
+                                    if (s != null) {
+                                        byte[] bytes = scriptText.getBytes();
+                                        s.write(bytes, 0, bytes.length);
                                     }
-                                    script.append("if command -v ").append(cli).append(" >/dev/null 2>&1; then\n");
-                                    script.append("echo \"").append(getString(R.string.ai_cli_install_done, displayName)).append("\"\n");
-                                    script.append("echo \"").append(getString(R.string.ai_cli_install_auth_hint, displayName, AiCliInstaller.apiKeyEnvVar(cli))).append("\"\n");
-                                    script.append(command).append("\n");
-                                    script.append("else\n");
-                                    script.append("echo \"").append(getString(R.string.ai_cli_install_failed)).append("\"\n");
-                                    script.append("fi\n");
-                                    final String scriptText = script.toString();
-                                    mTerminalView.post(() -> {
-                                        TerminalSession s = getCurrentSession();
-                                        if (s != null) {
-                                            byte[] bytes = scriptText.getBytes();
-                                            s.write(bytes, 0, bytes.length);
-                                        }
-                                    });
-                                })
-                                // "Just open terminal": keep the empty
-                                // session, write nothing.
-                                .setNeutralButton(R.string.ai_cli_terminal_only, null)
-                                // "Cancel": dismiss, session stays empty.
-                                .setNegativeButton(R.string.ai_cli_cancel, null)
-                                .show();
-                            GhostNexDialogs.tintButtons(installDialog, TermuxActivity.this);
+                                }));
                         } else {
                             final String finalCmd = c + "\n";
                             mTerminalView.post(() -> {
@@ -2291,19 +2275,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Logger.logVerbose(LOG_TAG, "onActivityResult: requestCode: " + requestCode + ", resultCode: "  + resultCode + ", data: "  + IntentUtils.getIntentString(data));
         if (!BuildConfig.IS_DEMO && requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) {
             requestStoragePermission(true);
-            if (mFirstRunPermissionFlow != null)
-                mFirstRunPermissionFlow.onActivityResult(requestCode);
         } else if (requestCode == PermissionUtils.REQUEST_GRANT_DISPLAY_OVER_OTHER_APPS_PERMISSION) {
             // Overlay settings screen (item 4): re-checks the permission,
             // opens the overlay if granted, reverts the pref + offers the
-            // in-app window if denied. Also resolves the first-run flow's
-            // overlay step when it is pending.
+            // in-app window if denied.
             FloatingWindowOverlay.onOverlayPermissionResult(TermuxActivity.this);
-            if (mFirstRunPermissionFlow != null)
-                mFirstRunPermissionFlow.onActivityResult(requestCode);
-        } else if (requestCode == FirstRunPermissionFlow.REQUEST_BATTERY_OPTIMIZATION) {
-            if (mFirstRunPermissionFlow != null)
-                mFirstRunPermissionFlow.onActivityResult(requestCode);
         }
     }
 
@@ -2313,8 +2289,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Logger.logVerbose(LOG_TAG, "onRequestPermissionsResult: requestCode: " + requestCode + ", permissions: "  + Arrays.toString(permissions) + ", grantResults: "  + Arrays.toString(grantResults));
         if (!BuildConfig.IS_DEMO && requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) {
             requestStoragePermission(true);
-            if (mFirstRunPermissionFlow != null)
-                mFirstRunPermissionFlow.onRequestPermissionsResult(requestCode, permissions, grantResults);
         } else if (requestCode == REQUEST_RECORD_AUDIO) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 if (mSpeechInputManager != null) mSpeechInputManager.startListening();
