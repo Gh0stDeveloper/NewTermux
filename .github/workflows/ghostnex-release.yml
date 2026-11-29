@@ -1,9 +1,11 @@
 name: GhostNex Termux Release
 
 # Builds a signed RELEASE APK (assembleRelease) and publishes it as a
-# GitHub Release. The keystore is generated fresh inside every run with
-# keytool (throwaway identity, random passwords) — nothing is committed
-# and no real signing identity is ever stored in the repo.
+# GitHub Release. The keystore is the persistent GhostNex identity stored
+# in GitHub Actions Secrets (GHOSTNEX_KEYSTORE_BASE64 / _PASSWORD /
+# _ALIAS / _KEY_PASSWORD) — all builds share one signing identity, so a
+# new build updates the previous one in place. Nothing secret is
+# committed; only this workflow reads the secrets.
 #
 # Triggers:
 # - push to feat/ghostnex  -> validation build + prerelease
@@ -67,30 +69,32 @@ jobs:
           echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
           echo "Release tag: $TAG (prerelease=$PRERELEASE)"
 
-      # Temporary keystore, generated fresh on every run and destroyed with
-      # the runner. Placeholder identity only (CN=GhostNex Termux, ...);
-      # it contains no real personal data. One random password is used for
-      # both the store and the key: JDK 17 keytool defaults to PKCS12, and
-      # PKCS12 ignores a different -keypass value (the key entry is
-      # protected with the store password), so a separate key password
-      # makes signing fail with "Given final block not properly padded".
-      - name: Generate temporary release keystore
+      # Persistent release keystore, stored in GitHub Actions Secrets
+      # (GHOSTNEX_KEYSTORE_BASE64 / _PASSWORD / _ALIAS / _KEY_PASSWORD).
+      # All builds share one signing identity, so a new build updates the
+      # previous one in place instead of requiring an uninstall. The
+      # keystore itself is never committed; only this workflow reads the
+      # secrets. One password is used for both the store and the key:
+      # JDK 17 keytool defaults to PKCS12, and PKCS12 ignores a different
+      # -keypass value (the key entry is protected with the store
+      # password), so a separate key password makes signing fail with
+      # "Given final block not properly padded".
+      - name: Restore persistent release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.GHOSTNEX_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.GHOSTNEX_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.GHOSTNEX_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.GHOSTNEX_KEY_PASSWORD }}
         run: |
-          STORE_PASS="$(openssl rand -hex 16)"
-          echo "::add-mask::$STORE_PASS"
           KEYSTORE_PATH="$RUNNER_TEMP/ghostnex-release.jks"
-          keytool -genkeypair -v \
-            -keystore "$KEYSTORE_PATH" \
-            -storepass "$STORE_PASS" \
-            -alias ghostnex \
-            -keypass "$STORE_PASS" \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=GhostNex Termux, O=GhostNex, OU=GhostNex, L=Unknown, ST=Unknown, C=MX"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD"
           {
             echo "GHOSTNEX_KEYSTORE_PATH=$KEYSTORE_PATH"
-            echo "GHOSTNEX_KEYSTORE_PASSWORD=$STORE_PASS"
-            echo "GHOSTNEX_KEY_ALIAS=ghostnex"
-            echo "GHOSTNEX_KEY_PASSWORD=$STORE_PASS"
+            echo "GHOSTNEX_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "GHOSTNEX_KEY_ALIAS=$KEY_ALIAS"
+            echo "GHOSTNEX_KEY_PASSWORD=$KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
       - name: Build release APK
@@ -147,6 +151,6 @@ jobs:
             ### Installation
             Download `ghostnex-termux_..._universal.apk` — one universal APK that works on all devices (arm64-v8a, armeabi-v7a, x86_64, x86). Uninstall the original Termux (or any previous GhostNex Termux build) before installing.
 
-            > **Note:** each CI build is signed with a keystore generated fresh for that run, so builds from different runs cannot update each other in place — uninstall the previous build first.
+            > **Note:** builds are now signed with the persistent GhostNex keystore, so from this build on they update each other in place. If you have ghostnex-11 or earlier installed, uninstall it once (those were signed with a temporary per-run keystore); after that, updates install over the previous build.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
